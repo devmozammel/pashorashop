@@ -93,7 +93,9 @@ export default async function RootLayout({ children }) {
 
     const orgJsonLd = {
         "@context": "https://schema.org",
-        "@type": "Organization",
+        "@type": "OnlineStore",
+        "alternateName": ["Pashora", "পাশোরা শপ", "Pashora Bangladesh"],
+        "description": "পাশোরা শপ (Pashora Shop) বাংলাদেশের প্রিমিয়াম অনলাইন শপিং প্ল্যাটফর্ম। গ্যাজেট, হোম অ্যাপ্লায়েন্স ও লাইফস্টাইল পণ্য সেরা মূল্যে ক্যাশ অন ডেলিভারি সুবিধায় পাওয়া যায়।",
         "name": "Pashora Shop",
         "url": siteUrl,
         "logo": `${siteUrl}/logo.png`,
@@ -114,16 +116,23 @@ export default async function RootLayout({ children }) {
         "@context": "https://schema.org",
         "@type": "WebSite",
         "url": siteUrl,
+        "name": "Pashora Shop",
+        "alternateName": "পাশোরা শপ",
         "potentialAction": {
             "@type": "SearchAction",
-            "target": `${siteUrl}/shop?search={search_term_string}`,
+            "target": {
+                "@type": "EntryPoint",
+                "urlTemplate": `${siteUrl}/shop?search={search_term_string}`
+            },
             "query-input": "required name=search_term_string"
         }
     };
 
     const localBusinessJsonLd = {
         "@context": "https://schema.org",
-        "@type": "ClothingStore",
+        "@type": "Store",
+        "currenciesAccepted": "BDT",
+        "paymentAccepted": "Cash on Delivery, bKash, Nagad",
         "name": "Pashora Shop",
         "image": `${siteUrl}/logo.png`,
         "@id": `${siteUrl}/#organization`,

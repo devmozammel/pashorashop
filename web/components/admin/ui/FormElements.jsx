@@ -4,21 +4,21 @@ import { cn } from "@/lib/utils";
 
 export function Button({ className, variant = "primary", size = "default", ...props }) {
     const variants = {
-        primary: "bg-gray-900 text-white hover:bg-gray-800",
-        secondary: "bg-white text-gray-900 border hover:bg-gray-50",
-        danger: "bg-red-600 text-white hover:bg-red-700",
-        ghost: "hover:bg-gray-100 text-gray-700"
+        primary: "bg-emerald-600 text-white hover:bg-emerald-700 active:scale-[0.98] shadow-2xs font-semibold",
+        secondary: "bg-white text-slate-800 border border-slate-200/90 hover:bg-slate-50 hover:text-slate-900 active:scale-[0.98] shadow-2xs font-medium",
+        danger: "bg-rose-600 text-white hover:bg-rose-700 active:scale-[0.98] shadow-2xs font-semibold",
+        ghost: "hover:bg-slate-100 text-slate-600 hover:text-slate-900 active:scale-[0.98] font-medium"
     };
 
     const sizes = {
-        sm: "px-3 py-1.5 text-xs",
-        default: "px-4 py-2 text-sm",
-        icon: "p-2"
+        sm: "px-2.5 py-1.5 text-xs rounded-lg",
+        default: "px-3.5 py-2 text-xs sm:text-sm rounded-lg",
+        icon: "p-2 rounded-lg"
     };
 
     return (
         <button
-            className={cn("inline-flex items-center justify-center rounded-md font-medium transition-colors disabled:opacity-50 disabled:pointer-events-none", variants[variant], sizes[size], className)}
+            className={cn("inline-flex items-center justify-center transition-all duration-150 disabled:opacity-50 disabled:pointer-events-none select-none", variants[variant], sizes[size], className)}
             {...props}
         />
     );
@@ -26,23 +26,23 @@ export function Button({ className, variant = "primary", size = "default", ...pr
 
 export function Input({ className, label, error, ...props }) {
     return (
-        <div className="space-y-1">
-            {label && <label className="text-sm font-medium text-gray-700">{label}</label>}
+        <div className="space-y-1.5">
+            {label && <label className="text-xs font-semibold text-slate-700">{label}</label>}
             <input
-                className={cn("flex h-10 w-full rounded-md border border-gray-300 bg-white px-3 py-2 text-sm placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-blue-600 focus:border-transparent disabled:cursor-not-allowed disabled:opacity-50", className, error && "border-red-500 focus:ring-red-500")}
+                className={cn("flex h-9 w-full rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs sm:text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-600 disabled:cursor-not-allowed disabled:opacity-50 transition shadow-2xs", className, error && "border-rose-500 focus:ring-rose-500/20 focus:border-rose-600")}
                 {...props}
             />
-            {error && <p className="text-xs text-red-500">{error}</p>}
+            {error && <p className="text-xs text-rose-600">{error}</p>}
         </div>
     );
 }
 
 export function Select({ className, label, options = [], ...props }) {
     return (
-        <div className="space-y-1">
-            {label && <label className="text-sm font-medium text-gray-700">{label}</label>}
+        <div className="space-y-1.5">
+            {label && <label className="text-xs font-semibold text-slate-700">{label}</label>}
             <select
-                className={cn("flex h-10 w-full rounded-md border border-gray-300 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-600 focus:border-transparent disabled:cursor-not-allowed disabled:opacity-50", className)}
+                className={cn("flex h-9 w-full rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs sm:text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-600 disabled:cursor-not-allowed disabled:opacity-50 transition shadow-2xs", className)}
                 {...props}
             >
                 {options.map(opt => (
@@ -55,14 +55,14 @@ export function Select({ className, label, options = [], ...props }) {
 
 export function Badge({ children, variant = "default" }) {
     const variants = {
-        default: "bg-gray-100 text-gray-800",
-        success: "bg-green-100 text-green-800",
-        warning: "bg-yellow-100 text-yellow-800",
-        danger: "bg-red-100 text-red-800"
+        default: "bg-slate-100 text-slate-800 border-slate-200",
+        success: "bg-emerald-50 text-emerald-800 border-emerald-200",
+        warning: "bg-amber-50 text-amber-800 border-amber-200",
+        danger: "bg-rose-50 text-rose-800 border-rose-200"
     };
 
     return (
-        <span className={cn("inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium", variants[variant])}>
+        <span className={cn("inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-semibold border", variants[variant])}>
             {children}
         </span>
     );

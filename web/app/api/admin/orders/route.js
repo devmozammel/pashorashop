@@ -225,3 +225,83 @@ export async function POST(req) {
     }
 }
 
+export async function DELETE(req) {
+    try {
+        const admin = await requireAdmin();
+        if (!admin) return unauthorizedResponse();
+
+        const body = await req.json();
+        const { orderIds } = body;
+
+        if (!Array.isArray(orderIds) || orderIds.length === 0) {
+            return NextResponse.json({ ok: false, message: "No orders selected for deletion" }, { status: 400 });
+        }
+
+        const orders = await prisma.order.findMany({
+            where: { id: { in: orderIds } },
+            include: {
+                affiliateTransaction: true
+            }
+        });
+
+        if (orders.length === 0) {
+            return NextResponse.json({ ok: false, message: "No matching orders found" }, { status: 404 });
+        }
+
+        await prisma.$transaction(async (tx) => {
+            for (const order of orders) {
+                if (order.affiliateTransaction) {
+                    if (order.affiliateTransaction.status === "PENDING") {
+                        await tx.affiliateProfile.update({
+                            where: { id: order.affiliateTransaction.affiliateId },
+                            data: {
+                                pendingEarnings: { decrement: order.affiliateTransaction.commissionAmount }
+                            }
+                        }).catch(() => {});
+                    } else if (order.affiliateTransaction.status === "APPROVED") {
+                        await tx.affiliateProfile.update({
+                            where: { id: order.affiliateTransaction.affiliateId },
+                            data: {
+                                totalEarnings: { decrement: order.affiliateTransaction.commissionAmount }
+                            }
+                        }).catch(() => {});
+                    }
+                    await tx.affiliateTransaction.delete({
+                        where: { id: order.affiliateTransaction.id }
+                    });
+                }
+            }
+
+            await tx.orderStatusHistory.deleteMany({
+                where: { orderId: { in: orderIds } }
+            });
+
+            await tx.orderItem.deleteMany({
+                where: { orderId: { in: orderIds } }
+            });
+
+            await tx.order.deleteMany({
+                where: { id: { in: orderIds } }
+            });
+        });
+
+        const ip = req.headers.get("x-forwarded-for") || "127.0.0.1";
+        await createAuditLog({
+            adminId: admin.user?.id || admin.user?.email || admin.id,
+            action: "BULK_DELETE_ORDERS",
+            entityType: "Order",
+            entityId: orderIds.join(","),
+            meta: { count: orders.length, orderNumbers: orders.map(o => o.orderNumber) },
+            ip
+        }).catch(() => {});
+
+        return NextResponse.json({
+            ok: true,
+            message: `${orders.length}টি অর্ডার সফলভাবে ডিলিট করা হয়েছে!`
+        });
+    } catch (error) {
+        return apiError(error, "Bulk Delete Orders");
+    }
+}
+
+

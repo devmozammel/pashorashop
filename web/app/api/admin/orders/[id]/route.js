@@ -197,3 +197,82 @@ export async function PATCH(req, props) {
         return apiError(error, "Update Order Status");
     }
 }
+
+export async function DELETE(req, props) {
+    const params = await props.params;
+
+    try {
+        const admin = await requireAdmin();
+        if (!admin) return unauthorizedResponse();
+
+        const { id } = await params;
+
+        const order = await prisma.order.findUnique({
+            where: { id },
+            include: {
+                affiliateTransaction: true
+            }
+        });
+
+        if (!order) {
+            return NextResponse.json({ ok: false, message: "Order not found" }, { status: 404 });
+        }
+
+        await prisma.$transaction(async (tx) => {
+            // 1. Revert & delete affiliate transaction if attached
+            if (order.affiliateTransaction) {
+                if (order.affiliateTransaction.status === "PENDING") {
+                    await tx.affiliateProfile.update({
+                        where: { id: order.affiliateTransaction.affiliateId },
+                        data: {
+                            pendingEarnings: { decrement: order.affiliateTransaction.commissionAmount }
+                        }
+                    }).catch(() => {});
+                } else if (order.affiliateTransaction.status === "APPROVED") {
+                    await tx.affiliateProfile.update({
+                        where: { id: order.affiliateTransaction.affiliateId },
+                        data: {
+                            totalEarnings: { decrement: order.affiliateTransaction.commissionAmount }
+                        }
+                    }).catch(() => {});
+                }
+                await tx.affiliateTransaction.delete({
+                    where: { id: order.affiliateTransaction.id }
+                });
+            }
+
+            // 2. Delete OrderStatusHistory and OrderItem records
+            await tx.orderStatusHistory.deleteMany({
+                where: { orderId: id }
+            });
+
+            await tx.orderItem.deleteMany({
+                where: { orderId: id }
+            });
+
+            // 3. Delete the order
+            await tx.order.delete({
+                where: { id }
+            });
+        });
+
+        // Audit Log
+        const ip = req.headers.get("x-forwarded-for") || "127.0.0.1";
+        await createAuditLog({
+            adminId: admin.user?.id || admin.user?.email || admin.id,
+            action: "DELETE_ORDER",
+            entityType: "Order",
+            entityId: id,
+            meta: { orderNumber: order.orderNumber, customerName: order.customerName, total: order.total },
+            ip
+        }).catch(() => {});
+
+        return NextResponse.json({
+            ok: true,
+            message: `Order #${order.orderNumber} successfully deleted`
+        });
+    } catch (error) {
+        return apiError(error, "Delete Order");
+    }
+}
+

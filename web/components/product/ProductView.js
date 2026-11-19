@@ -66,6 +66,30 @@ export default function ProductView({ product }) {
             setSelections({});
         }
     }, [product.id]);
+
+    // Track ViewContent for Facebook Pixel & TikTok Pixel
+    useEffect(() => {
+        if (!product?.id) return;
+        import("@/lib/fpixel").then(fb => {
+            fb.event("ViewContent", {
+                content_name: product.name,
+                content_ids: [product.id],
+                content_type: "product",
+                value: product.salePrice || product.price,
+                currency: "BDT"
+            });
+        }).catch(() => {});
+
+        import("@/lib/ttpixel").then(tt => {
+            tt.event("ViewContent", {
+                content_id: product.id,
+                content_name: product.name,
+                content_type: "product",
+                value: Number(product.salePrice || product.price),
+                currency: "BDT"
+            });
+        }).catch(() => {});
+    }, [product.id]);
  
     useEffect(() => {
         fetch("/api/settings")

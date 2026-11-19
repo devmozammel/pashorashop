@@ -1,5 +1,5 @@
-// app/lp/[slug]/page.js — Neo Apple-Studio Ultra-Clean High-Converting Landing Page
 import { prisma } from "@/lib/prisma";
+import { getSiteUrl } from "@/lib/siteUrl";
 import { notFound } from "next/navigation";
 import Image from "next/image";
 import Link from "next/link";
@@ -28,18 +28,52 @@ export const dynamic = "force-dynamic";
 
 export async function generateMetadata({ params }) {
     try {
+        const { getSiteUrl } = await import("@/lib/siteUrl");
+        const siteUrl = getSiteUrl();
         let { slug } = await params;
         if (slug) slug = slug.replace(/\.+$/, "");
         let page = await prisma.landingPage.findUnique({ where: { slug } });
         if (!page) {
             const p = await prisma.product.findUnique({ where: { slug }, select: { name: true, shortDesc: true } });
             if (p) {
-                return { title: `${p.name} | সেরা অফার`, description: p.shortDesc || "", alternates: { canonical: `/lp/${slug}` } };
+                const title = `${p.name} | সেরা অফার | Pashora Shop`;
+                const desc = p.shortDesc || "১০০% অরিজিনাল ও অথেন্টিক প্রোডাক্টের নিশ্চয়তা। ক্যাশ অন ডেলিভারি ও দ্রুত হোম ডেলিভারি।";
+                return {
+                    title,
+                    description: desc,
+                    alternates: { canonical: `${siteUrl}/lp/${slug}` },
+                    openGraph: {
+                        title,
+                        description: desc,
+                        url: `${siteUrl}/lp/${slug}`,
+                        siteName: "Pashora Shop",
+                        images: [{ url: `${siteUrl}/logo.png`, width: 1200, height: 630, alt: title }],
+                        locale: "bn_BD",
+                        type: "website"
+                    }
+                };
             }
         }
-        if (!page) return { title: "Landing Page" };
-        return { title: `${page.heroTitle || page.title} | সেরা অফার`, description: page.heroDescription || "", alternates: { canonical: `/lp/${slug}` } };
-    } catch { return { title: "Landing Page" }; }
+        if (!page) return { title: "Special Offer | Pashora Shop" };
+        const title = `${page.heroTitle || page.title} | সেরা অফার | Pashora Shop`;
+        const desc = page.heroDescription || "পাশোরা শপের এক্সক্লুসিভ অফারে প্রিমিয়াম পণ্য কিনুন। সারাদেশে ক্যাশ অন ডেলিভারি।";
+        return {
+            title,
+            description: desc,
+            alternates: { canonical: `${siteUrl}/lp/${slug}` },
+            openGraph: {
+                title,
+                description: desc,
+                url: `${siteUrl}/lp/${slug}`,
+                siteName: "Pashora Shop",
+                images: [{ url: `${siteUrl}/logo.png`, width: 1200, height: 630, alt: title }],
+                locale: "bn_BD",
+                type: "website"
+            }
+        };
+    } catch {
+        return { title: "Special Offer | Pashora Shop" };
+    }
 }
 
 export default async function LandingPage({ params }) {
@@ -140,7 +174,7 @@ export default async function LandingPage({ params }) {
 
     let testimonials = [
         { name: "রাফসান আহমেদ", text: "প্রোডাক্টটা একদম অসাধারণ! দ্রুত ডেলিভারি এবং কোয়ালিটি দেখে মুগ্ধ। ১০০% রেকমেন্ড।", rating: 5, city: "ঢাকা" },
-        { name: "নাফিসা আক্তার", text: `এত কম দামে এই কোয়ালিটি আর পাইনি। ${siteName} সত্যিই বিশ্বস্ত।`, rating: 5, city: "চট্টগ্রাম" },
+        { name: "নাফিসা আক্তার", text: "এত কম দামে এই কোয়ালিটি আর পাইনি। Pashora Shop সত্যিই বিশ্বস্ত।", rating: 5, city: "চট্টগ্রাম" },
         { name: "শাকিল ইসলাম", text: "প্যাকেজিং সুন্দর, পণ্য আসল। ক্যাশ অন ডেলিভারিতে পেয়েছি, ভরসা করা যায়।", rating: 5, city: "সিলেট" },
     ];
     if (page.testimonialsJson) {
@@ -198,7 +232,7 @@ export default async function LandingPage({ params }) {
     const generalFaqs = [
         {
             q: "পণ্যটি কি ১০০% আসল (Original)?",
-            a: `জি হ্যাঁ! ${siteName} শুধুমাত্র ১০০% খাঁটি ও জেনুইন কোয়ালিটির পণ্য সরবরাহ করে।`
+            a: "জি হ্যাঁ! Pashora Shop শুধুমাত্র ১০০% খাঁটি ও জেনুইন কোয়ালিটির পণ্য সরবরাহ করে।"
         },
         {
             q: "ডেলিভারি চার্জ কত এবং কতদিনে পাবো?",
@@ -233,9 +267,106 @@ export default async function LandingPage({ params }) {
         }
     }
     const currentFaqs = (productCustomFaqs && productCustomFaqs.length > 0) ? productCustomFaqs : generalFaqs;
+    const siteUrl = getSiteUrl();
+
+    const jsonLd = {
+        "@context": "https://schema.org",
+        "@type": "Product",
+        "name": page.heroTitle || primaryProduct?.name || page.title,
+        "image": productImages.map(i => i.url).filter(Boolean),
+        "description": page.heroDescription || primaryProduct?.shortDesc || page.title,
+        "sku": primaryProduct?.sku || primaryProduct?.id || page.id,
+        "brand": {
+            "@type": "Brand",
+            "name": "Pashora Shop"
+        },
+        "aggregateRating": {
+            "@type": "AggregateRating",
+            "ratingValue": 4.9,
+            "reviewCount": 280
+        },
+        "offers": {
+            "@type": "Offer",
+            "url": `${siteUrl}/lp/${page.slug || slug}`,
+            "priceCurrency": "BDT",
+            "price": effectivePrice,
+            "priceValidUntil": "2027-12-31",
+            "availability": (primaryProduct?.stock ?? 10) > 0 ? "https://schema.org/InStock" : "https://schema.org/OutOfStock",
+            "itemCondition": "https://schema.org/NewCondition",
+            "hasMerchantReturnPolicy": {
+                "@type": "MerchantReturnPolicy",
+                "applicableCountry": "BD",
+                "returnPolicyCategory": "https://schema.org/MerchantReturnFiniteReturnWindow",
+                "merchantReturnDays": 7,
+                "returnMethod": "https://schema.org/ReturnByMail",
+                "returnFees": "https://schema.org/FreeReturn"
+            },
+            "shippingDetails": {
+                "@type": "OfferShippingDetails",
+                "shippingRate": {
+                    "@type": "MonetaryAmount",
+                    "value": "70",
+                    "currency": "BDT"
+                },
+                "shippingDestination": {
+                    "@type": "DefinedRegion",
+                    "addressCountry": "BD"
+                },
+                "deliveryTime": {
+                    "@type": "ShippingDeliveryTime",
+                    "handlingTime": {
+                        "@type": "QuantitativeValue",
+                        "minValue": 0,
+                        "maxValue": 1,
+                        "unitCode": "DAY"
+                    },
+                    "transitTime": {
+                        "@type": "QuantitativeValue",
+                        "minValue": 1,
+                        "maxValue": 3,
+                        "unitCode": "DAY"
+                    }
+                }
+            }
+        }
+    };
+
+    const breadcrumbLd = {
+        "@context": "https://schema.org",
+        "@type": "BreadcrumbList",
+        "itemListElement": [
+            { "@type": "ListItem", "position": 1, "name": "হোম", "item": siteUrl },
+            { "@type": "ListItem", "position": 2, "name": page.heroTitle || page.title, "item": `${siteUrl}/lp/${page.slug || slug}` }
+        ]
+    };
+
+    const faqLd = {
+        "@context": "https://schema.org",
+        "@type": "FAQPage",
+        "mainEntity": currentFaqs.map(item => ({
+            "@type": "Question",
+            "name": item.q,
+            "acceptedAnswer": {
+                "@type": "Answer",
+                "text": item.a
+            }
+        }))
+    };
 
     return (
         <>
+            <script
+                type="application/ld+json"
+                dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
+            />
+            <script
+                type="application/ld+json"
+                dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbLd) }}
+            />
+            <script
+                type="application/ld+json"
+                dangerouslySetInnerHTML={{ __html: JSON.stringify(faqLd) }}
+            />
             <style>{`
                 @import url('https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&family=Inter:wght@400;500;600;700;800;900&display=swap');
                 

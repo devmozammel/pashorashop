@@ -55,9 +55,42 @@ export default async function NewArrivalsPage() {
     });
 
     const products = serializePrisma(productsRaw);
+    const siteUrl = getSiteUrl();
+
+    const itemListJsonLd = products.length > 0 ? {
+        "@context": "https://schema.org",
+        "@type": "ItemList",
+        "name": "New Arrivals - নতুন কালেকশন",
+        "numberOfItems": products.length,
+        "itemListElement": products.map((p, i) => ({
+            "@type": "ListItem",
+            "position": i + 1,
+            "url": `${siteUrl}/product/${p.slug}`,
+            "name": p.name
+        }))
+    } : null;
+
+    const breadcrumbLd = {
+        "@context": "https://schema.org",
+        "@type": "BreadcrumbList",
+        "itemListElement": [
+            { "@type": "ListItem", "position": 1, "name": "হোম", "item": siteUrl },
+            { "@type": "ListItem", "position": 2, "name": "নতুন পণ্য", "item": `${siteUrl}/new-arrivals` }
+        ]
+    };
 
     return (
         <div className="bg-[#fdfcf5] min-h-screen pb-20">
+            {itemListJsonLd && (
+                <script
+                    type="application/ld+json"
+                    dangerouslySetInnerHTML={{ __html: JSON.stringify(itemListJsonLd) }}
+                />
+            )}
+            <script
+                type="application/ld+json"
+                dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbLd) }}
+            />
             {/* ── HEADER SECTION ── */}
             <section className="relative h-[300px] md:h-[400px] flex items-center justify-center overflow-hidden bg-black text-white">
                 <div className="absolute inset-0 opacity-40">

@@ -51,40 +51,46 @@ export async function GET(req, props) {
             conversation.unreadCount = 0;
         }
 
-        // Hydrate temporary image previews strictly in memory (never written to DB)
+        // Hydrate temporary media previews strictly in memory (never written to DB)
         const fourteenDaysAgo = Date.now() - 14 * 24 * 60 * 60 * 1000;
-        const missingMessengerImages = [];
+        const missingMessengerMedia = [];
         for (const msg of conversation.messages) {
-            if (msg.messageType !== "IMAGE" || msg.mediaUrl) continue;
+            if (!["IMAGE", "AUDIO", "VIDEO"].includes(msg.messageType) || msg.mediaUrl) continue;
             if (conversation.channel === "WHATSAPP" && msg.metadata?.waMediaId) {
                 msg.ephemeralMediaUrl = `/api/admin/inbox/media/${msg.metadata.waMediaId}`;
                 continue;
             }
-            const cachedUrl = getRememberedEphemeralImage(msg.externalMessageId);
-            if (cachedUrl) {
-                msg.ephemeralMediaUrl = cachedUrl;
-                continue;
+            if (msg.messageType === "IMAGE") {
+                const cachedUrl = getRememberedEphemeralImage(msg.externalMessageId);
+                if (cachedUrl) {
+                    msg.ephemeralMediaUrl = cachedUrl;
+                    continue;
+                }
             }
             if (
                 conversation.channel === "MESSENGER" &&
                 new Date(msg.createdAt).getTime() >= fourteenDaysAgo
             ) {
-                missingMessengerImages.push(msg);
+                missingMessengerMedia.push(msg);
             }
         }
 
-        if (missingMessengerImages.length > 0 && conversation.externalUserId) {
+        if (missingMessengerMedia.length > 0 && conversation.externalUserId) {
             const threadMedia = await fetchMessengerThreadMedia({
                 psid: conversation.externalUserId,
                 limit: 25,
             });
-            for (const msg of missingMessengerImages) {
+            for (const msg of missingMessengerMedia) {
                 const normId = normalizeMetaMessageId(msg.externalMessageId);
-                let liveUrl = normId ? threadMedia.byId.get(normId) || null : null;
+                const exact = normId ? threadMedia.byId.get(normId) || null : null;
+                let liveUrl = exact && exact.type === msg.messageType ? exact.url : null;
                 if (!liveUrl && threadMedia.list.length > 0) {
                     const msgTime = new Date(msg.createdAt).getTime();
                     const nearMatch = threadMedia.list.find(
-                        (item) => item.createdTime && Math.abs(item.createdTime - msgTime) <= 15000
+                        (item) =>
+                            item.type === msg.messageType &&
+                            item.createdTime &&
+                            Math.abs(item.createdTime - msgTime) <= 15000
                     );
                     if (nearMatch) liveUrl = nearMatch.url;
                 }

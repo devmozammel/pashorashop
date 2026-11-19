@@ -11,14 +11,19 @@ export const dynamic = "force-dynamic";
 function extractMessageTextAndMedia(msg) {
     const firstAtt = msg?.attachments?.data?.[0];
     const mime = String(firstAtt?.mime_type || "").toLowerCase();
+    const attType = String(firstAtt?.type || "").toLowerCase();
     const mediaUrl =
         firstAtt?.image_data?.url ||
         firstAtt?.file_url ||
         firstAtt?.video_data?.url ||
         null;
-    const messageType = mime.startsWith("audio/")
+    const isAudioAtt =
+        attType === "audio" ||
+        mime.startsWith("audio/") ||
+        Boolean(mediaUrl && /audioclip|\.(mp3|ogg|wav|m4a|aac|opus)(\?|$)/i.test(mediaUrl));
+    const messageType = isAudioAtt
         ? "AUDIO"
-        : mime.startsWith("video/")
+        : attType === "video" || mime.startsWith("video/")
         ? "VIDEO"
         : mediaUrl
         ? "IMAGE"

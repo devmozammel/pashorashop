@@ -31,7 +31,7 @@ function SkeletonCard() {
     );
 }
 
-export default function ShopClient() {
+export default function ShopClient({ initialCategoryId = "", initialSubGroupId = "", initialSubItemId = "" }) {
     const searchParams = useSearchParams();
     const router = useRouter();
     const pathname = usePathname();
@@ -46,10 +46,10 @@ export default function ShopClient() {
     const [localMin, setLocalMin] = useState("");
     const [localMax, setLocalMax] = useState("");
 
-    // Filters from URL
-    const categoryId = searchParams.get("categoryId") || "";
-    const subGroupId = searchParams.get("subGroupId") || "";
-    const subItemId = searchParams.get("subItemId") || "";
+    // Filters from URL or Initial Props
+    const categoryId = searchParams.get("categoryId") || initialCategoryId;
+    const subGroupId = searchParams.get("subGroupId") || initialSubGroupId;
+    const subItemId = searchParams.get("subItemId") || initialSubItemId;
     const sort = searchParams.get("sort") || "newest";
     const minPrice = searchParams.get("minPrice") || "";
     const maxPrice = searchParams.get("maxPrice") || "";
@@ -70,6 +70,10 @@ export default function ShopClient() {
     useEffect(() => {
         setLoading(true);
         const params = new URLSearchParams(searchParams);
+        if (categoryId && !params.has("categoryId")) params.set("categoryId", categoryId);
+        if (subGroupId && !params.has("subGroupId")) params.set("subGroupId", subGroupId);
+        if (subItemId && !params.has("subItemId")) params.set("subItemId", subItemId);
+
         fetch(`/api/products?${params.toString()}`)
             .then(res => res.json())
             .then(data => {
@@ -78,7 +82,7 @@ export default function ShopClient() {
                 setLoading(false);
             })
             .catch(() => setLoading(false));
-    }, [searchParams]);
+    }, [searchParams, categoryId, subGroupId, subItemId]);
 
     const updateFilter = (key, value) => {
         const params = new URLSearchParams(searchParams);
@@ -95,6 +99,12 @@ export default function ShopClient() {
         }
 
         if (key !== "page") params.set("page", "1");
+
+        if (pathname.startsWith("/category")) {
+            router.push(`/shop?${params.toString()}`);
+            return;
+        }
+
         router.push(`${pathname}?${params.toString()}`);
     };
 
@@ -103,10 +113,21 @@ export default function ShopClient() {
         if (localMin) params.set("minPrice", localMin); else params.delete("minPrice");
         if (localMax) params.set("maxPrice", localMax); else params.delete("maxPrice");
         params.set("page", "1");
+        
+        if (pathname.startsWith("/category")) {
+            if (categoryId && !params.has("categoryId")) params.set("categoryId", categoryId);
+            router.push(`/shop?${params.toString()}`);
+            return;
+        }
+
         router.push(`${pathname}?${params.toString()}`);
     };
 
     const clearAllFilters = () => {
+        if (pathname.startsWith("/category")) {
+            router.push("/shop");
+            return;
+        }
         router.push(pathname);
     };
 

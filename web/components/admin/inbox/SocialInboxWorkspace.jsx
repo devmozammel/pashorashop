@@ -1491,16 +1491,16 @@ export default function SocialInboxWorkspace() {
                     ) : (
                         <>
                             {/* Thread Header */}
-                            <div className="px-4 py-3 border-b border-gray-200 bg-white space-y-2 shrink-0">
-                                <div className="flex items-center justify-between gap-2">
-                                    <div className="flex items-center gap-2.5 min-w-0">
+                            <div className="px-3 py-2.5 sm:px-4 sm:py-3 border-b border-gray-200 bg-white space-y-2 shrink-0">
+                                <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5">
+                                    <div className="flex items-center gap-2 min-w-0">
                                         <button
                                             type="button"
                                             onClick={() => setMobilePane("list")}
                                             aria-label="চ্যাট তালিকায় ফিরে যান"
-                                            className="lg:hidden p-1.5 rounded-lg hover:bg-gray-100 text-gray-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
+                                            className="lg:hidden min-w-[36px] min-h-[36px] flex items-center justify-center rounded-lg hover:bg-gray-100 active:scale-95 text-gray-600 shrink-0 transition-[background-color,transform] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
                                         >
-                                            <ChevronLeft className="w-4 h-4" aria-hidden="true" />
+                                            <ChevronLeft className="w-5 h-5" aria-hidden="true" />
                                         </button>
                                         <ChannelAvatar
                                             name={activeConv.customerName}
@@ -1508,41 +1508,41 @@ export default function SocialInboxWorkspace() {
                                             avatarUrl={activeConv.customerAvatar}
                                             size="lg"
                                         />
-                                        <div className="min-w-0">
-                                            <div className="flex items-center gap-2 min-w-0">
-                                                <h2 className="font-bold text-gray-900 truncate text-sm">
+                                        <div className="min-w-0 flex-1">
+                                            <div className="flex items-center gap-1.5 min-w-0 flex-wrap">
+                                                <h2 className="font-bold text-gray-900 truncate text-sm max-w-full">
                                                     {activeConv.customerName}
                                                 </h2>
                                                 <ChannelBadge channel={activeConv.channel} compact />
                                             </div>
                                             {activeConv.phone && (
-                                                <p className="text-[11px] text-gray-500 tabular-nums mt-0.5">
+                                                <p className="text-[11px] text-gray-500 tabular-nums mt-0.5 truncate">
                                                     {activeConv.phone}
                                                 </p>
                                             )}
                                         </div>
                                     </div>
 
-                                    <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+                                    <div className="flex flex-wrap items-center gap-1.5 w-full sm:w-auto sm:justify-end">
                                         {activeCallLinks ? (
                                             <>
                                                 <a
                                                     href={activeCallLinks.telHref}
                                                     title={`ফোন কল করুন (${activeCallLinks.display})`}
-                                                    className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-emerald-50 text-emerald-700 border border-emerald-200/90 text-xs font-semibold hover:bg-emerald-100 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
+                                                    className="inline-flex items-center justify-center gap-1 px-2.5 py-1.5 min-h-[34px] rounded-lg bg-emerald-50 text-emerald-700 border border-emerald-200/90 text-xs font-semibold hover:bg-emerald-100 active:scale-[0.97] transition-[background-color,transform] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
                                                 >
-                                                    <PhoneCall className="w-3.5 h-3.5" aria-hidden="true" />
-                                                    <span className="hidden sm:inline">Call</span>
+                                                    <PhoneCall className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                                                    <span>Call</span>
                                                 </a>
                                                 <a
                                                     href={activeCallLinks.waHref}
                                                     target="_blank"
                                                     rel="noreferrer"
                                                     title="WhatsApp-এ খুলে কল বা চ্যাট করুন"
-                                                    className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-green-50 text-green-700 border border-green-200/90 text-xs font-semibold hover:bg-green-100 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-green-500"
+                                                    className="inline-flex items-center justify-center gap-1 px-2.5 py-1.5 min-h-[34px] rounded-lg bg-green-50 text-green-700 border border-green-200/90 text-xs font-semibold hover:bg-green-100 active:scale-[0.97] transition-[background-color,transform] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-green-500"
                                                 >
-                                                    <ChannelLogo channel="WHATSAPP" className="w-3.5 h-3.5" />
-                                                    <span className="hidden sm:inline">WA Call</span>
+                                                    <ChannelLogo channel="WHATSAPP" className="w-3.5 h-3.5 shrink-0" />
+                                                    <span>WA</span>
                                                 </a>
                                             </>
                                         ) : (
@@ -1551,13 +1551,13 @@ export default function SocialInboxWorkspace() {
                                                     type="button"
                                                     onClick={() => setShowCallPopover((v) => !v)}
                                                     title="কল করতে কাস্টমারের নম্বর যুক্ত করুন বা চান"
-                                                    className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-slate-100 text-gray-700 border border-gray-200 text-xs font-semibold hover:bg-slate-200 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
+                                                    className="inline-flex items-center justify-center gap-1 px-2.5 py-1.5 min-h-[34px] rounded-lg bg-slate-100 text-gray-700 border border-gray-200 text-xs font-semibold hover:bg-slate-200 active:scale-[0.97] transition-[background-color,transform] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
                                                 >
-                                                    <Phone className="w-3.5 h-3.5" aria-hidden="true" />
-                                                    <span className="hidden sm:inline">Call</span>
+                                                    <Phone className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                                                    <span>Call</span>
                                                 </button>
                                                 {showCallPopover && (
-                                                    <div className="absolute right-0 mt-1.5 w-72 bg-white rounded-xl shadow-xl border border-gray-200 p-3 z-40 space-y-2.5">
+                                                    <div className="absolute left-0 sm:left-auto sm:right-0 mt-1.5 w-72 max-w-[calc(100vw-2rem)] bg-white rounded-xl shadow-xl border border-gray-200 p-3 z-40 space-y-2.5">
                                                         <p className="text-xs font-bold text-gray-800 flex items-center gap-1.5">
                                                             <PhoneCall className="w-3.5 h-3.5 text-emerald-600" aria-hidden="true" />
                                                             কল করার জন্য মোবাইল নম্বর
@@ -1604,7 +1604,7 @@ export default function SocialInboxWorkspace() {
                                             id="assign-moderator-select"
                                             value={activeConv.assignedToId || ""}
                                             onChange={(e) => handleAssignModerator(e.target.value)}
-                                            className="text-xs border border-gray-200 rounded-lg px-2 py-1.5 bg-slate-50 text-gray-700 focus:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
+                                            className="flex-1 sm:flex-initial min-w-[105px] min-h-[34px] text-xs border border-gray-200 rounded-lg px-2 py-1.5 bg-slate-50 text-gray-700 focus:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
                                         >
                                             <option value="">Unassigned</option>
                                             {staffUsers.map((u) => (
@@ -1620,7 +1620,7 @@ export default function SocialInboxWorkspace() {
                                             id="conv-status-select"
                                             value={activeConv.status}
                                             onChange={(e) => handleStatusChange(e.target.value)}
-                                            className="text-xs border border-gray-200 rounded-lg px-2 py-1.5 bg-slate-50 font-semibold text-gray-700 focus:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
+                                            className="min-h-[34px] text-xs border border-gray-200 rounded-lg px-2 py-1.5 bg-slate-50 font-semibold text-gray-700 focus:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
                                         >
                                             <option value="OPEN">OPEN</option>
                                             <option value="PENDING">PENDING</option>
@@ -1701,7 +1701,7 @@ export default function SocialInboxWorkspace() {
                                                 }`}
                                             >
                                                 <div
-                                                    className={`rounded-2xl px-3.5 py-2.5 text-sm whitespace-pre-wrap break-words ${
+                                                    className={`min-w-0 rounded-2xl px-3.5 py-2.5 text-sm whitespace-pre-wrap break-words ${
                                                         isOutbound
                                                             ? `${outboundTone} rounded-br-sm shadow-sm`
                                                             : "bg-white text-gray-800 border border-gray-200/90 rounded-bl-sm shadow-[0_1px_2px_rgba(0,0,0,0.04)]"
@@ -1717,7 +1717,7 @@ export default function SocialInboxWorkspace() {
                                                                 controls
                                                                 preload="metadata"
                                                                 src={displayMediaUrl}
-                                                                className="w-60 sm:w-64 max-w-full h-9 rounded-lg"
+                                                                className="w-48 sm:w-64 max-w-full h-9 rounded-lg"
                                                             />
                                                         </div>
                                                     )}
@@ -1821,7 +1821,7 @@ export default function SocialInboxWorkspace() {
                                                 </div>
 
                                                 {!isEditingThisMsg && (
-                                                    <div className="flex items-center gap-0.5 opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-opacity shrink-0">
+                                                    <div className="flex items-center gap-0.5 opacity-80 sm:opacity-0 sm:group-hover:opacity-100 sm:focus-within:opacity-100 transition-opacity duration-150 shrink-0">
                                                         {!isGenericMediaPlaceholder && (
                                                             <button
                                                                 type="button"
@@ -1832,7 +1832,7 @@ export default function SocialInboxWorkspace() {
                                                                         : "মেসেজ এডিট করুন (শুধু ড্যাশবোর্ড)"
                                                                 }
                                                                 aria-label="মেসেজ এডিট করুন"
-                                                                className="p-1 rounded-md text-gray-400 hover:text-emerald-700 hover:bg-emerald-50 transition-colors"
+                                                                className="p-1.5 rounded-lg text-gray-400 hover:text-emerald-700 hover:bg-emerald-50 active:scale-95 transition-[color,background-color,transform] duration-150"
                                                             >
                                                                 <Pencil className="w-3.5 h-3.5" aria-hidden="true" />
                                                             </button>
@@ -1843,7 +1843,7 @@ export default function SocialInboxWorkspace() {
                                                                 onClick={() => handleCorrectionReply(msg)}
                                                                 title="ভুল সংশোধন করে কাস্টমারকে নতুন মেসেজ পাঠান"
                                                                 aria-label="সংশোধন পাঠান"
-                                                                className="p-1 rounded-md text-gray-400 hover:text-indigo-700 hover:bg-indigo-50 transition-colors"
+                                                                className="p-1.5 rounded-lg text-gray-400 hover:text-indigo-700 hover:bg-indigo-50 active:scale-95 transition-[color,background-color,transform] duration-150"
                                                             >
                                                                 <MessageSquareReply className="w-3.5 h-3.5" aria-hidden="true" />
                                                             </button>
@@ -1858,7 +1858,7 @@ export default function SocialInboxWorkspace() {
                                                                     : "ড্যাশবোর্ড থেকে ডিলিট করুন"
                                                             }
                                                             aria-label="মেসেজ ডিলিট করুন"
-                                                            className="p-1 rounded-md text-gray-400 hover:text-rose-600 hover:bg-rose-50 transition-colors disabled:opacity-50"
+                                                            className="p-1.5 rounded-lg text-gray-400 hover:text-rose-600 hover:bg-rose-50 active:scale-95 transition-[color,background-color,transform] duration-150 disabled:opacity-50"
                                                         >
                                                             {isDeletingThisMsg ? (
                                                                 <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />

@@ -47,9 +47,9 @@ export async function GET() {
             }
         });
 
-        const baseUrl = process.env.NEXTAUTH_URL || 'https://www.authenticbazar.shop';
+        const baseUrl = process.env.NEXTAUTH_URL || 'https://www.pashorashop.com';
 
-        let xml = '<?xml version="1.0"?>\n<rss xmlns:g="http://base.google.com/ns/1.0" version="2.0">\n<channel>\n<title>Authentic Bazar Catalog</title>\n<link>' + baseUrl + '</link>\n<description>Authentic Bazar Product Feed</description>\n';
+        let xml = '<?xml version="1.0"?>\n<rss xmlns:g="http://base.google.com/ns/1.0" version="2.0">\n<channel>\n<title>Pashora Shop Catalog</title>\n<link>' + baseUrl + '</link>\n<description>Pashora Shop Product Feed</description>\n';
 
         products.forEach(product => {
             const image = getProductThumbnail(product) || '';
@@ -127,7 +127,7 @@ export async function GET() {
     <g:link>${baseUrl}/product/${product.slug}</g:link>
     <g:image_link>${image}</g:image_link>
     ${additionalImages.map(img => `<g:additional_image_link>${img}</g:additional_image_link>`).join('\n    ')}
-    <g:brand>Authentic Bazar Shop</g:brand>
+    <g:brand>Pashora Shop</g:brand>
     <g:condition>new</g:condition>
     <g:availability>${product.stock > 0 ? 'in stock' : 'out of stock'}</g:availability>
     <g:price>${regularPrice} BDT</g:price>

@@ -5,7 +5,7 @@ import AdminShell from "@/components/admin/AdminShell";
 import { 
     ArrowLeft, Package, User, MapPin, Truck, CreditCard, Clock, 
     MessageSquare, Loader2, Save, RefreshCw, ExternalLink, ShieldAlert, 
-    ShieldCheck, Star, AlertTriangle, Ban, CheckCircle 
+    ShieldCheck, Star, AlertTriangle, Ban, CheckCircle, Trash2 
 } from "lucide-react";
 import Link from "next/link";
 import { toast } from "sonner";
@@ -29,6 +29,7 @@ export default function OrderDetailsPage({ params }) {
     const [syncLoading, setSyncLoading] = useState(false);
     const [blacklistLoading, setBlacklistLoading] = useState(false);
     const [fraudCheckLoading, setFraudCheckLoading] = useState(false);
+    const [deleteLoading, setDeleteLoading] = useState(false);
 
     useEffect(() => {
         fetchOrder();
@@ -206,6 +207,28 @@ export default function OrderDetailsPage({ params }) {
         }
     };
 
+    const handleDeleteOrder = async () => {
+        if (!confirm(`আপনি কি নিশ্চিতভাবে এই অর্ডারটি (#${order?.orderNumber}) স্থায়ীভাবে ডিলিট করতে চান? এটি চিরতরে মুছে যাবে।`)) return;
+
+        setDeleteLoading(true);
+        try {
+            const res = await fetch(`/api/admin/orders/${id}`, {
+                method: "DELETE"
+            });
+            const data = await res.json();
+            if (data.ok) {
+                toast.success(data.message || `অর্ডার #${order?.orderNumber} সফলভাবে ডিলিট করা হয়েছে!`);
+                router.push("/admin/orders");
+            } else {
+                toast.error(data.message || "অর্ডার ডিলিট করতে ব্যর্থ হয়েছে");
+                setDeleteLoading(false);
+            }
+        } catch {
+            toast.error("Network error during order deletion");
+            setDeleteLoading(false);
+        }
+    };
+
     const getStatusColor = (status) => {
         switch (status) {
             case 'PENDING': return 'bg-yellow-100 text-yellow-800 border-yellow-200';
@@ -235,9 +258,27 @@ export default function OrderDetailsPage({ params }) {
     return (
         <AdminShell title={`Order #${order.orderNumber}`}>
             <div className="mb-6">
-                <Link href="/admin/orders" className="text-gray-500 hover:text-gray-900 flex items-center gap-1 mb-4 text-sm font-medium">
-                    <ArrowLeft className="w-4 h-4" /> Back to Orders
-                </Link>
+                <div className="flex items-center justify-between mb-4">
+                    <Link href="/admin/orders" className="text-gray-500 hover:text-gray-900 flex items-center gap-1 text-sm font-medium">
+                        <ArrowLeft className="w-4 h-4" /> Back to Orders
+                    </Link>
+                    <button
+                        onClick={handleDeleteOrder}
+                        disabled={deleteLoading}
+                        className="inline-flex items-center gap-1.5 bg-red-50 hover:bg-red-100 text-red-600 border border-red-200 px-3.5 py-1.5 rounded-lg text-xs font-semibold transition shadow-sm disabled:opacity-50"
+                        title="অর্ডার ডিলিট করুন"
+                    >
+                        {deleteLoading ? (
+                            <>
+                                <Loader2 className="w-3.5 h-3.5 animate-spin" /> ডিলিট হচ্ছে...
+                            </>
+                        ) : (
+                            <>
+                                <Trash2 className="w-3.5 h-3.5" /> Delete Order
+                            </>
+                        )}
+                    </button>
+                </div>
 
                 <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
                     {/* Left & Center: Details */}
@@ -756,6 +797,31 @@ export default function OrderDetailsPage({ params }) {
                                     {noteLoading ? "Saving..." : "Add Note"}
                                 </button>
                             </form>
+                        </div>
+
+                        {/* Danger Zone: Delete Order */}
+                        <div className="bg-red-50/60 rounded-xl border border-red-200 p-5">
+                            <h4 className="text-xs font-bold text-red-800 uppercase tracking-wider mb-1 flex items-center gap-1.5">
+                                <Trash2 className="w-3.5 h-3.5 text-red-600" /> Danger Zone
+                            </h4>
+                            <p className="text-xs text-gray-600 mb-3 leading-relaxed">
+                                এই অর্ডারটি সিস্টেম থেকে চিরতরে ডিলিট করতে নিচের বাটনে ক্লিক করুন।
+                            </p>
+                            <button
+                                onClick={handleDeleteOrder}
+                                disabled={deleteLoading}
+                                className="w-full flex items-center justify-center gap-2 bg-red-600 hover:bg-red-700 text-white text-xs py-2.5 rounded-lg font-bold transition shadow-sm disabled:opacity-50"
+                            >
+                                {deleteLoading ? (
+                                    <>
+                                        <Loader2 className="w-3.5 h-3.5 animate-spin" /> ডিলিট হচ্ছে...
+                                    </>
+                                ) : (
+                                    <>
+                                        <Trash2 className="w-3.5 h-3.5" /> Delete This Order
+                                    </>
+                                )}
+                            </button>
                         </div>
                     </div>
                 </div>

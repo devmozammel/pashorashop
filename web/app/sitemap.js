@@ -4,7 +4,7 @@ import { prisma } from "@/lib/prisma";
 export default async function sitemap() {
     const baseUrl = getSiteUrl();
 
-    // Static Pages
+    // Static Core Pages
     const staticUrls = [
         { url: baseUrl, lastModified: new Date(), changeFrequency: 'daily', priority: 1.0 },
         { url: `${baseUrl}/shop`, lastModified: new Date(), changeFrequency: 'daily', priority: 0.9 },
@@ -32,18 +32,50 @@ export default async function sitemap() {
             priority: 0.8,
         }));
 
-        // 2. Fetch all active categories (use slug-based URLs)
+        // 2. Fetch all active categories with Subcategory Groups and Items
         const categories = await prisma.category.findMany({
             where: { isActive: true },
-            select: { slug: true, updatedAt: true }
+            include: {
+                subcategoryGroups: {
+                    where: { isActive: true },
+                    include: {
+                        items: { where: { isActive: true } }
+                    }
+                }
+            }
         });
 
-        const categoryUrls = categories.map((c) => ({
-            url: `${baseUrl}/category/${c.slug}`,
-            lastModified: c.updatedAt,
-            changeFrequency: 'weekly',
-            priority: 0.7,
-        }));
+        const categoryUrls = [];
+        for (const cat of categories) {
+            categoryUrls.push({
+                url: `${baseUrl}/category/${cat.slug}`,
+                lastModified: cat.updatedAt,
+                changeFrequency: 'weekly',
+                priority: 0.7,
+            });
+
+            if (cat.subcategoryGroups) {
+                for (const group of cat.subcategoryGroups) {
+                    categoryUrls.push({
+                        url: `${baseUrl}/category/${cat.slug}/${group.slug}`,
+                        lastModified: group.updatedAt,
+                        changeFrequency: 'weekly',
+                        priority: 0.7,
+                    });
+
+                    if (group.items) {
+                        for (const item of group.items) {
+                            categoryUrls.push({
+                                url: `${baseUrl}/category/${cat.slug}/${group.slug}/${item.slug}`,
+                                lastModified: item.updatedAt,
+                                changeFrequency: 'weekly',
+                                priority: 0.6,
+                            });
+                        }
+                    }
+                }
+            }
+        }
 
         // 3. Fetch all active landing pages
         const landingPages = await prisma.landingPage.findMany({
@@ -58,10 +90,9 @@ export default async function sitemap() {
             priority: 0.8,
         }));
 
-        return [...staticUrls, ...productUrls, ...categoryUrls, ...lpUrls];
+        return [...staticUrls, ...categoryUrls, ...productUrls, ...lpUrls];
     } catch (error) {
-        console.error("Sitemap generation failed (likely DB connection issue):", error.message);
-        // Fallback to only static URLs so the build doesn't fail
+        console.error("Sitemap generation failed:", error.message);
         return staticUrls;
     }
 }

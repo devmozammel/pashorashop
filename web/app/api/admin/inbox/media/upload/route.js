@@ -27,17 +27,20 @@ const IMAGE_MIME_TYPES = new Set([
 const AUDIO_MIME_PREFIXES = ["audio/"];
 const VIDEO_MIME_PREFIXES = ["video/mp4", "video/webm"];
 
-function classifyMimeType(rawType = "") {
-    const baseType = rawType.split(";")[0].trim().toLowerCase();
+function classifyMimeType(rawType = "", explicitKind = "") {
+    const baseType = String(rawType || "").split(";")[0].trim().toLowerCase();
     if (IMAGE_MIME_TYPES.has(baseType)) {
         return { mediaType: "IMAGE", resourceType: "image", baseType };
     }
     if (AUDIO_MIME_PREFIXES.some((p) => baseType.startsWith(p))) {
         return { mediaType: "AUDIO", resourceType: "video", baseType };
     }
-    // Browsers sometimes label recorded audio blobs as video/webm when MediaRecorder runs
+    // Browsers sometimes label recorded audio blobs as video/webm or video/mp4 or empty/octet-stream
     if (VIDEO_MIME_PREFIXES.some((p) => baseType === p)) {
         return { mediaType: "AUDIO", resourceType: "video", baseType };
+    }
+    if (explicitKind === "AUDIO" && (!baseType || baseType === "application/octet-stream")) {
+        return { mediaType: "AUDIO", resourceType: "video", baseType: "audio/webm" };
     }
     return null;
 }
@@ -54,8 +57,11 @@ export async function POST(request) {
         if (!file || typeof file === "string") {
             return NextResponse.json({ ok: false, message: "কোনো ফাইল পাওয়া যায়নি" }, { status: 400 });
         }
+        if (!file.size || file.size <= 0) {
+            return NextResponse.json({ ok: false, message: "খালি ফাইল আপলোড করা যাবে না" }, { status: 400 });
+        }
 
-        const classified = classifyMimeType(file.type);
+        const classified = classifyMimeType(file.type, explicitKind);
         if (!classified) {
             return NextResponse.json(
                 { ok: false, message: "শুধুমাত্র ইমেজ বা অডিও/ভয়েস ফাইল আপলোড করা যাবে" },

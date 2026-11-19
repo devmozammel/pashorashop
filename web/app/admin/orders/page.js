@@ -5,26 +5,27 @@ import AdminShell from "@/components/admin/AdminShell";
 import { 
     Search, Loader2, Eye, Truck, Package, CheckCircle, XCircle, Clock, 
     ChevronLeft, ChevronRight, Plus, RefreshCw, Wallet, ShieldAlert, 
-    ShieldCheck, Star, ExternalLink, Send, AlertTriangle
+    ShieldCheck, Star, ExternalLink, Send, AlertTriangle, Trash2,
+    Phone, MessageCircle
 } from "lucide-react";
 import Link from "next/link";
 import { toast } from "sonner";
 import { useSearchParams, useRouter, usePathname } from "next/navigation";
 
 const statusColors = {
-    PENDING: "bg-yellow-100 text-yellow-800 border-yellow-200",
-    CONFIRMED: "bg-blue-100 text-blue-800 border-blue-200",
-    PACKED: "bg-purple-100 text-purple-800 border-purple-200",
-    SHIPPED: "bg-indigo-100 text-indigo-800 border-indigo-200",
-    DELIVERED: "bg-green-100 text-green-800 border-green-200",
-    CANCELLED: "bg-red-100 text-red-800 border-red-200",
+    PENDING: "bg-amber-50 text-amber-700 border-amber-200",
+    CONFIRMED: "bg-blue-50 text-blue-700 border-blue-200",
+    PACKED: "bg-purple-50 text-purple-700 border-purple-200",
+    SHIPPED: "bg-indigo-50 text-indigo-700 border-indigo-200",
+    DELIVERED: "bg-emerald-50 text-emerald-700 border-emerald-200",
+    CANCELLED: "bg-rose-50 text-rose-700 border-rose-200",
 };
 
 function CustomerTrustBadge({ score, isAbnormal }) {
     if (isAbnormal) {
         return (
-            <span className="inline-flex items-center gap-1 text-[11px] px-2 py-0.5 rounded-full font-bold bg-red-100 text-red-800 border border-red-200">
-                <ShieldAlert className="w-3 h-3 text-red-600" />
+            <span className="inline-flex items-center gap-1 text-[11px] px-2 py-0.5 rounded-full font-bold bg-rose-50 text-rose-700 border border-rose-200">
+                <ShieldAlert className="w-3 h-3 text-rose-600" />
                 সন্দেহজনক অর্ডার
             </span>
         );
@@ -34,7 +35,7 @@ function CustomerTrustBadge({ score, isAbnormal }) {
 
     if (score.isBlacklisted) {
         return (
-            <span className="inline-flex items-center gap-1 text-[11px] px-2 py-0.5 rounded-full font-bold bg-red-600 text-white animate-pulse">
+            <span className="inline-flex items-center gap-1 text-[11px] px-2 py-0.5 rounded-full font-bold bg-rose-600 text-white animate-pulse">
                 <ShieldAlert className="w-3 h-3" />
                 🚫 ব্লকলিস্টেড
             </span>
@@ -43,8 +44,8 @@ function CustomerTrustBadge({ score, isAbnormal }) {
 
     if (score.riskLevel === "HIGH_RISK") {
         return (
-            <span className="inline-flex items-center gap-1 text-[11px] px-2 py-0.5 rounded-full font-semibold bg-red-100 text-red-800 border border-red-300" title={`বাতিল: ${score.cancelledOrders}টি, ক্যানসেল রেট: ${score.cancelRate}%`}>
-                <AlertTriangle className="w-3 h-3 text-red-600" />
+            <span className="inline-flex items-center gap-1 text-[11px] px-2 py-0.5 rounded-full font-semibold bg-rose-50 text-rose-700 border border-rose-300" title={`বাতিল: ${score.cancelledOrders}টি, ক্যানসেল রেট: ${score.cancelRate}%`}>
+                <AlertTriangle className="w-3 h-3 text-rose-600" />
                 ⚠️ হাই রিস্ক ({score.cancelRate}% বাতিল)
             </span>
         );
@@ -52,7 +53,7 @@ function CustomerTrustBadge({ score, isAbnormal }) {
 
     if (score.riskLevel === "MODERATE_RISK") {
         return (
-            <span className="inline-flex items-center gap-1 text-[11px] px-2 py-0.5 rounded-full font-medium bg-amber-100 text-amber-800 border border-amber-300" title={`সফল: ${score.deliveredOrders}, বাতিল: ${score.cancelledOrders}`}>
+            <span className="inline-flex items-center gap-1 text-[11px] px-2 py-0.5 rounded-full font-medium bg-amber-50 text-amber-800 border border-amber-300" title={`সফল: ${score.deliveredOrders}, বাতিল: ${score.cancelledOrders}`}>
                 <AlertTriangle className="w-3 h-3 text-amber-600" />
                 সতর্কতা ({score.cancelRate}% বাতিল)
             </span>
@@ -61,7 +62,7 @@ function CustomerTrustBadge({ score, isAbnormal }) {
 
     if (score.riskLevel === "VIP") {
         return (
-            <span className="inline-flex items-center gap-1 text-[11px] px-2 py-0.5 rounded-full font-bold bg-emerald-100 text-emerald-800 border border-emerald-300" title={`${score.deliveredOrders}টি সফল ডেলিভারি`}>
+            <span className="inline-flex items-center gap-1 text-[11px] px-2 py-0.5 rounded-full font-bold bg-emerald-50 text-emerald-800 border border-emerald-300" title={`${score.deliveredOrders}টি সফল ডেলিভারি`}>
                 <Star className="w-3 h-3 text-emerald-600 fill-emerald-600" />
                 VIP ক্রেতা ({score.deliveredOrders}টি সফল)
             </span>
@@ -70,15 +71,15 @@ function CustomerTrustBadge({ score, isAbnormal }) {
 
     if (score.riskLevel === "TRUSTED") {
         return (
-            <span className="inline-flex items-center gap-1 text-[11px] px-2 py-0.5 rounded-full font-medium bg-green-100 text-green-800 border border-green-200" title={`${score.deliveredOrders}টি সফল ডেলিভারি`}>
-                <ShieldCheck className="w-3 h-3 text-green-600" />
+            <span className="inline-flex items-center gap-1 text-[11px] px-2 py-0.5 rounded-full font-medium bg-emerald-50 text-emerald-700 border border-emerald-200" title={`${score.deliveredOrders}টি সফল ডেলিভারি`}>
+                <ShieldCheck className="w-3 h-3 text-emerald-600" />
                 বিশ্বস্ত ({score.deliveredOrders} সফল)
             </span>
         );
     }
 
     return (
-        <span className="inline-flex items-center gap-1 text-[11px] px-2 py-0.5 rounded-full bg-blue-50 text-blue-700 border border-blue-200">
+        <span className="inline-flex items-center gap-1 text-[11px] px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 border border-slate-200">
             নতুন ক্রেতা
         </span>
     );
@@ -97,11 +98,12 @@ function AdminOrdersContent() {
     const [balance, setBalance] = useState(null);
     const [balanceLoading, setBalanceLoading] = useState(false);
     const [isSyncingAll, setIsSyncingAll] = useState(false);
-    const [rowLoading, setRowLoading] = useState({}); // { [orderId]: 'dispatching' | 'syncing' }
+    const [rowLoading, setRowLoading] = useState({}); // { [orderId]: 'dispatching' | 'syncing' | 'deleting' }
 
-    // Multi-select for bulk dispatch
+    // Multi-select for bulk dispatch & delete
     const [selectedOrderIds, setSelectedOrderIds] = useState([]);
     const [isBulkDispatching, setIsBulkDispatching] = useState(false);
+    const [isBulkDeleting, setIsBulkDeleting] = useState(false);
 
     // Params
     const status = searchParams.get("status") || "ALL";
@@ -134,7 +136,7 @@ function AdminOrdersContent() {
                 setSelectedOrderIds([]);
             }
         } catch (error) {
-            toast.error("Failed to load orders");
+            toast.error("অর্ডারগুলো লোড করতে সমস্যা হয়েছে");
         } finally {
             setIsLoading(false);
         }
@@ -176,7 +178,7 @@ function AdminOrdersContent() {
 
     // Single order dispatch to Steadfast
     const handleDispatchSingle = async (orderId, orderNumber) => {
-        if (!confirm(`Book Order #${orderNumber} to Steadfast Courier?`)) return;
+        if (!confirm(`Order #${orderNumber} কি Steadfast কুরিয়ারে বুক করতে চান?`)) return;
         setRowLoading(prev => ({ ...prev, [orderId]: 'dispatching' }));
         try {
             const res = await fetch(`/api/admin/orders/${orderId}/steadfast`, {
@@ -184,14 +186,14 @@ function AdminOrdersContent() {
             });
             const data = await res.json();
             if (data.ok) {
-                toast.success(data.message || `Booked! Tracking: ${data.trackingCode}`);
+                toast.success(data.message || `বুকিং সম্পন্ন! ট্র্যাকিং: ${data.trackingCode}`);
                 fetchOrders();
                 fetchSteadfastBalance();
             } else {
-                toast.error(data.message || "Failed to book with Steadfast");
+                toast.error(data.message || "Steadfast বুকিং ব্যর্থ হয়েছে");
             }
         } catch (err) {
-            toast.error("Network error during dispatch");
+            toast.error("নেটওয়ার্ক সমস্যার কারণে বুকিং হয়নি");
         } finally {
             setRowLoading(prev => ({ ...prev, [orderId]: null }));
         }
@@ -206,14 +208,14 @@ function AdminOrdersContent() {
             });
             const data = await res.json();
             if (data.ok) {
-                toast.success(data.message || "Status synced with Steadfast");
+                toast.success(data.message || "Steadfast স্ট্যাটাস সিঙ্ক হয়েছে");
                 fetchOrders();
                 fetchSteadfastBalance();
             } else {
-                toast.error(data.message || "Sync failed");
+                toast.error(data.message || "সিঙ্ক ব্যর্থ হয়েছে");
             }
         } catch {
-            toast.error("Network error during status sync");
+            toast.error("নেটওয়ার্ক ত্রুটি");
         } finally {
             setRowLoading(prev => ({ ...prev, [orderId]: null }));
         }
@@ -228,14 +230,14 @@ function AdminOrdersContent() {
             });
             const data = await res.json();
             if (data.ok) {
-                toast.success(data.message || "Steadfast sync completed!");
+                toast.success(data.message || "সব কুরিয়ার স্ট্যাটাস আপডেট হয়েছে!");
                 fetchOrders();
                 fetchSteadfastBalance();
             } else {
-                toast.error(data.message || "Sync all failed");
+                toast.error(data.message || "সিঙ্ক সম্পূর্ণ হয়নি");
             }
         } catch {
-            toast.error("Failed to connect to Steadfast sync service");
+            toast.error("Steadfast সার্ভারের সাথে কানেক্ট করা যায়নি");
         } finally {
             setIsSyncingAll(false);
         }
@@ -244,7 +246,7 @@ function AdminOrdersContent() {
     // Bulk dispatch selected orders
     const handleBulkDispatch = async () => {
         if (selectedOrderIds.length === 0) return;
-        if (!confirm(`Dispatch all ${selectedOrderIds.length} selected orders to Steadfast Courier?`)) return;
+        if (!confirm(`সিলেক্ট করা ${selectedOrderIds.length}টি অর্ডার Steadfast কুরিয়ারে পাঠাতে চান?`)) return;
 
         setIsBulkDispatching(true);
         try {
@@ -255,17 +257,68 @@ function AdminOrdersContent() {
             });
             const data = await res.json();
             if (data.ok) {
-                toast.success(data.message || `Dispatched ${data.successful?.length || 0} orders!`);
+                toast.success(data.message || `${data.successful?.length || 0}টি অর্ডার সফলভাবে পাঠানো হয়েছে!`);
                 setSelectedOrderIds([]);
                 fetchOrders();
                 fetchSteadfastBalance();
             } else {
-                toast.error(data.message || "Bulk dispatch failed");
+                toast.error(data.message || "বাল্ক বুকিং ব্যর্থ হয়েছে");
             }
         } catch {
-            toast.error("Error during bulk dispatch");
+            toast.error("বাল্ক বুকিং করতে সমস্যা হয়েছে");
         } finally {
             setIsBulkDispatching(false);
+        }
+    };
+
+    // Single order delete
+    const handleDeleteSingle = async (orderId, orderNumber) => {
+        if (!confirm(`আপনি কি নিশ্চিতভাবে অর্ডার #${orderNumber} ডিলিট করতে চান?`)) return;
+
+        setRowLoading(prev => ({ ...prev, [orderId]: 'deleting' }));
+        try {
+            const res = await fetch(`/api/admin/orders/${orderId}`, {
+                method: "DELETE"
+            });
+            const data = await res.json();
+            if (data.ok) {
+                toast.success(data.message || `অর্ডার #${orderNumber} মুছে ফেলা হয়েছে!`);
+                setOrders(prev => prev.filter(o => o.id !== orderId));
+                setSelectedOrderIds(prev => prev.filter(id => id !== orderId));
+            } else {
+                toast.error(data.message || "ডিলিট করা সম্ভব হয়নি");
+            }
+        } catch {
+            toast.error("নেটওয়ার্ক সমস্যা");
+        } finally {
+            setRowLoading(prev => ({ ...prev, [orderId]: null }));
+        }
+    };
+
+    // Bulk delete selected orders
+    const handleBulkDelete = async () => {
+        if (selectedOrderIds.length === 0) return;
+        if (!confirm(`নির্বাচিত ${selectedOrderIds.length}টি অর্ডার স্থায়ীভাবে ডিলিট করতে চান?`)) return;
+
+        setIsBulkDeleting(true);
+        try {
+            const res = await fetch("/api/admin/orders", {
+                method: "DELETE",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ orderIds: selectedOrderIds })
+            });
+            const data = await res.json();
+            if (data.ok) {
+                toast.success(data.message || `${selectedOrderIds.length}টি অর্ডার ডিলিট করা হয়েছে!`);
+                setOrders(prev => prev.filter(o => !selectedOrderIds.includes(o.id)));
+                setSelectedOrderIds([]);
+            } else {
+                toast.error(data.message || "ডিলিট করতে সমস্যা হয়েছে");
+            }
+        } catch {
+            toast.error("নেটওয়ার্ক ত্রুটি");
+        } finally {
+            setIsBulkDeleting(false);
         }
     };
 
@@ -284,20 +337,30 @@ function AdminOrdersContent() {
         );
     };
 
+    // Clean phone number for WhatsApp & Call
+    const formatCleanPhone = (raw) => {
+        const digits = String(raw || "").replace(/\D/g, "");
+        if (!digits) return null;
+        if (digits.startsWith("01")) return `88${digits}`;
+        if (digits.startsWith("1")) return `880${digits}`;
+        if (digits.startsWith("8801")) return digits;
+        return digits;
+    };
+
     return (
-        <AdminShell title="Orders">
+        <AdminShell title="অর্ডার ব্যবস্থাপনা" description="সব অর্ডারের তালিকা, কুরিয়ার বুকিং ও গ্রাহক ট্র্যাকিং">
             {/* Steadfast Top Widget & Control Bar */}
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-4">
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-5">
                 {/* Steadfast COD Balance Card */}
-                <div className="bg-gradient-to-r from-blue-900 to-indigo-900 text-white rounded-xl p-4 shadow-sm flex items-center justify-between">
+                <div className="bg-slate-900 text-white rounded-xl p-4.5 border border-slate-800 shadow-xs flex items-center justify-between">
                     <div className="flex items-center gap-3">
-                        <div className="w-10 h-10 rounded-lg bg-white/10 flex items-center justify-center">
-                            <Wallet className="w-5 h-5 text-blue-200" />
+                        <div className="w-10 h-10 rounded-xl bg-emerald-500/15 border border-emerald-500/20 text-emerald-400 flex items-center justify-center">
+                            <Wallet className="w-5 h-5" />
                         </div>
                         <div>
-                            <p className="text-xs text-blue-200 font-medium">Steadfast COD ব্যালেন্স</p>
-                            <h4 className="text-xl font-bold">
-                                {balance !== null ? `৳${balance.toLocaleString()}` : "..."}
+                            <p className="text-xs text-slate-400 font-medium">Steadfast COD ব্যালেন্স</p>
+                            <h4 className="text-xl font-bold tracking-tight text-white tabular-nums mt-0.5">
+                                {balance !== null ? `৳ ${balance.toLocaleString()}` : "..."}
                             </h4>
                         </div>
                     </div>
@@ -305,236 +368,335 @@ function AdminOrdersContent() {
                         onClick={fetchSteadfastBalance}
                         disabled={balanceLoading}
                         title="রিলোড ব্যালেন্স"
-                        className="p-2 rounded-lg bg-white/10 hover:bg-white/20 transition disabled:opacity-50"
+                        className="p-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white transition disabled:opacity-50"
                     >
-                        <RefreshCw className={`w-4 h-4 text-white ${balanceLoading ? "animate-spin" : ""}`} />
+                        <RefreshCw className={`w-4 h-4 ${balanceLoading ? "animate-spin text-emerald-400" : ""}`} />
                     </button>
                 </div>
 
                 {/* Auto Status Sync Card */}
-                <div className="bg-white border rounded-xl p-4 shadow-sm flex items-center justify-between">
+                <div className="bg-white border border-slate-200/90 rounded-xl p-4.5 shadow-xs flex items-center justify-between">
                     <div className="flex items-center gap-3">
-                        <div className="w-10 h-10 rounded-lg bg-green-50 text-green-600 flex items-center justify-center">
+                        <div className="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-700 flex items-center justify-center">
                             <Truck className="w-5 h-5" />
                         </div>
                         <div>
-                            <h5 className="text-sm font-bold text-gray-800">Steadfast লাইভ ট্র্যাকিং</h5>
-                            <p className="text-xs text-gray-500">সব শিপমেন্টের স্ট্যাটাস অটো সিঙ্ক</p>
+                            <h5 className="text-sm font-bold text-slate-900">Steadfast লাইভ ট্র্যাকিং</h5>
+                            <p className="text-xs text-slate-500">সব শিপমেন্টের স্ট্যাটাস অটো সিঙ্ক</p>
                         </div>
                     </div>
                     <button
                         onClick={handleSyncAllOrders}
                         disabled={isSyncingAll}
-                        className="px-3.5 py-2 bg-green-600 hover:bg-green-700 text-white rounded-lg text-xs font-semibold flex items-center gap-1.5 transition disabled:opacity-50 shadow-sm"
+                        className="px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-xs font-semibold flex items-center gap-1.5 transition disabled:opacity-50 shadow-xs"
                     >
                         <RefreshCw className={`w-3.5 h-3.5 ${isSyncingAll ? "animate-spin" : ""}`} />
-                        {isSyncingAll ? "সিঙ্ক হচ্ছে..." : "Sync All Status"}
+                        {isSyncingAll ? "সিঙ্ক হচ্ছে..." : "Sync All"}
                     </button>
                 </div>
 
-                {/* Bulk Courier Dispatch Action */}
-                <div className="bg-white border rounded-xl p-4 shadow-sm flex items-center justify-between">
+                {/* Bulk Actions (Courier Dispatch & Delete) */}
+                <div className="bg-white border border-slate-200/90 rounded-xl p-4.5 shadow-xs flex items-center justify-between">
                     <div className="flex items-center gap-3">
-                        <div className="w-10 h-10 rounded-lg bg-blue-50 text-blue-600 flex items-center justify-center">
-                            <Send className="w-5 h-5" />
+                        <div className={`w-10 h-10 rounded-xl flex items-center justify-center transition-colors ${
+                            selectedOrderIds.length > 0 ? "bg-rose-50 text-rose-600" : "bg-slate-100 text-slate-600"
+                        }`}>
+                            {selectedOrderIds.length > 0 ? <Trash2 className="w-5 h-5" /> : <Send className="w-5 h-5" />}
                         </div>
                         <div>
-                            <h5 className="text-sm font-bold text-gray-800">বাল্ক কুরিয়ার বুকিং</h5>
-                            <p className="text-xs text-gray-500">
+                            <h5 className="text-sm font-bold text-slate-900">
+                                {selectedOrderIds.length > 0 ? `সিলেক্টেড (${selectedOrderIds.length})` : "বাল্ক অ্যাকশন"}
+                            </h5>
+                            <p className="text-xs text-slate-500">
                                 {selectedOrderIds.length > 0 
-                                    ? `${selectedOrderIds.length}টি অর্ডার সিলেক্ট করা হয়েছে`
-                                    : "চেকবক্স দিয়ে একাধিক অর্ডার বুক করুন"}
+                                    ? "এক ক্লিকে বুক বা ডিলিট করুন" 
+                                    : "চেকবক্স দিয়ে একাধিক অর্ডার সিলেক্ট করুন"}
                             </p>
                         </div>
                     </div>
-                    <button
-                        onClick={handleBulkDispatch}
-                        disabled={selectedOrderIds.length === 0 || isBulkDispatching}
-                        className="px-3.5 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-xs font-semibold flex items-center gap-1.5 transition disabled:opacity-40 disabled:cursor-not-allowed shadow-sm"
-                    >
-                        {isBulkDispatching ? (
-                            <>
-                                <Loader2 className="w-3.5 h-3.5 animate-spin" /> বুকিং হচ্ছে...
-                            </>
-                        ) : (
-                            <>
-                                <Truck className="w-3.5 h-3.5" /> Send {selectedOrderIds.length > 0 ? `(${selectedOrderIds.length})` : ""}
-                            </>
+
+                    <div className="flex items-center gap-2">
+                        {selectedOrderIds.length > 0 && (
+                            <button
+                                onClick={handleBulkDelete}
+                                disabled={isBulkDeleting}
+                                className="px-3 py-1.5 bg-rose-600 hover:bg-rose-700 text-white rounded-lg text-xs font-semibold flex items-center gap-1.5 transition disabled:opacity-40 shadow-xs"
+                                title="নির্বাচিত অর্ডারগুলো ডিলিট করুন"
+                            >
+                                {isBulkDeleting ? (
+                                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                                ) : (
+                                    <Trash2 className="w-3.5 h-3.5" />
+                                )}
+                                ডিলিট ({selectedOrderIds.length})
+                            </button>
                         )}
-                    </button>
+                        <button
+                            onClick={handleBulkDispatch}
+                            disabled={selectedOrderIds.length === 0 || isBulkDispatching}
+                            className="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-xs font-semibold flex items-center gap-1.5 transition disabled:opacity-40 disabled:cursor-not-allowed shadow-xs"
+                        >
+                            {isBulkDispatching ? (
+                                <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                            ) : (
+                                <Truck className="w-3.5 h-3.5" />
+                            )}
+                            Send {selectedOrderIds.length > 0 ? `(${selectedOrderIds.length})` : ""}
+                        </button>
+                    </div>
                 </div>
             </div>
 
-            <div className="bg-white rounded-xl shadow-sm border flex flex-col min-h-[600px]">
-                {/* Filters */}
-                <div className="p-4 border-b space-y-4">
-                    <div className="flex flex-wrap gap-2">
-                        {["ALL", "PENDING", "CONFIRMED", "PACKED", "SHIPPED", "DELIVERED", "CANCELLED", "ABNORMAL"].map(s => (
-                            <button
-                                key={s}
-                                onClick={() => handleStatusChange(s)}
-                                className={`px-4 py-2 rounded-lg text-sm font-medium transition ${status === s
-                                    ? "bg-gray-900 text-white shadow-sm"
-                                    : "bg-gray-100 text-gray-600 hover:bg-gray-200"
+            {/* Table Card Container */}
+            <div className="bg-white rounded-xl shadow-xs border border-slate-200/90 flex flex-col min-h-[600px] overflow-hidden">
+                {/* Status Tabs & Search Bar */}
+                <div className="p-4 border-b border-slate-100 space-y-3 bg-slate-50/40">
+                    {/* Status Tabs */}
+                    <div className="flex flex-wrap gap-1.5">
+                        {[
+                            { key: "ALL", label: "সব অর্ডার" },
+                            { key: "PENDING", label: "পেন্ডিং" },
+                            { key: "CONFIRMED", label: "কনফার্মড" },
+                            { key: "PACKED", label: "প্যাকিং" },
+                            { key: "SHIPPED", label: "কুরিয়ারে" },
+                            { key: "DELIVERED", label: "ডেলিভার্ড" },
+                            { key: "CANCELLED", label: "বাতিল" },
+                            { key: "ABNORMAL", label: "সন্দেহজনক" },
+                        ].map(s => {
+                            const isActive = status === s.key;
+                            return (
+                                <button
+                                    key={s.key}
+                                    onClick={() => handleStatusChange(s.key)}
+                                    className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition ${
+                                        isActive
+                                            ? "bg-slate-900 text-white shadow-xs"
+                                            : "bg-white text-slate-600 hover:bg-slate-100 hover:text-slate-900 border border-slate-200/80"
                                     }`}
-                            >
-                                {s === "ABNORMAL" ? "Abnormal" : s.charAt(0) + s.slice(1).toLowerCase()}
-                            </button>
-                        ))}
+                                >
+                                    {s.label}
+                                </button>
+                            );
+                        })}
                     </div>
-                    <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+
+                    {/* Search & Actions Bar */}
+                    <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 pt-1">
                         <div className="relative max-w-md w-full">
-                            <Search className="absolute left-3 top-3 w-4 h-4 text-gray-400" />
+                            <Search className="absolute left-3 top-2.5 w-4 h-4 text-slate-400" />
                             <input
                                 type="text"
-                                placeholder="Search order number, name, or phone..."
+                                placeholder="অর্ডার #, কাস্টমারের নাম বা ফোন নম্বর খুঁজুন..."
                                 defaultValue={search}
                                 onBlur={handleSearch}
                                 onKeyDown={(e) => e.key === "Enter" && handleSearch(e)}
-                                className="w-full pl-9 p-2 border rounded focus:ring-2 focus:ring-blue-500 text-sm"
+                                className="w-full pl-9 pr-3 py-2 border border-slate-200 rounded-lg focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-600 text-xs bg-white outline-none transition shadow-2xs"
                             />
                         </div>
-                        <div className="flex items-center gap-3">
+
+                        <div className="flex items-center gap-2">
                             <Link
                                 href="/admin/orders/create"
-                                className="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2.5 rounded-lg text-sm font-semibold transition flex items-center gap-2 whitespace-nowrap shadow-sm"
+                                className="bg-emerald-600 hover:bg-emerald-700 text-white px-3.5 py-2 rounded-lg text-xs font-semibold transition flex items-center gap-1.5 whitespace-nowrap shadow-xs"
                             >
-                                <Plus className="w-4 h-4" /> Create Manual Order
+                                <Plus className="w-3.5 h-3.5" /> ম্যানুয়াল অর্ডার তৈরি
                             </Link>
                         </div>
                     </div>
                 </div>
 
-                {/* Table */}
+                {/* Orders Table */}
                 <div className="flex-1 overflow-x-auto">
                     {isLoading ? (
-                        <div className="flex justify-center py-20">
-                            <Loader2 className="w-8 h-8 animate-spin text-gray-400" />
+                        <div className="flex flex-col justify-center items-center py-24">
+                            <Loader2 className="w-7 h-7 animate-spin text-emerald-600 mb-2" />
+                            <p className="text-xs text-slate-500">অর্ডার লোড হচ্ছে...</p>
                         </div>
                     ) : orders.length === 0 ? (
-                        <div className="text-center py-20 text-gray-500">
-                            No orders found.
+                        <div className="text-center py-24 text-slate-400 text-xs">
+                            <Package className="w-10 h-10 mx-auto mb-2 opacity-30" />
+                            <p className="font-semibold text-slate-600 text-sm">কোনো অর্ডার পাওয়া যায়নি</p>
+                            <p className="mt-1">অন্য কোনো ফিল্টার বা সার্চ দিয়ে চেষ্টা করুন।</p>
                         </div>
                     ) : (
-                        <table className="w-full text-sm text-left">
-                            <thead className="bg-gray-50 text-gray-600 font-medium border-b text-xs">
+                        <table className="w-full text-xs text-left">
+                            <thead className="bg-slate-50/80 text-slate-500 font-semibold border-b border-slate-200/80 uppercase tracking-wider text-[11px]">
                                 <tr>
                                     <th className="px-4 py-3 w-10 text-center">
                                         <input
                                             type="checkbox"
                                             checked={orders.length > 0 && selectedOrderIds.length === orders.length}
                                             onChange={handleToggleSelectAll}
-                                            className="rounded border-gray-300 text-blue-600 focus:ring-blue-500"
+                                            className="rounded border-slate-300 text-emerald-600 focus:ring-emerald-500"
                                         />
                                     </th>
-                                    <th className="px-4 py-3">Order #</th>
-                                    <th className="px-6 py-3">Customer & Trust Score</th>
-                                    <th className="px-4 py-3">Date</th>
-                                    <th className="px-4 py-3">Status</th>
-                                    <th className="px-4 py-3">Steadfast Courier</th>
-                                    <th className="px-4 py-3">Payment</th>
-                                    <th className="px-4 py-3 text-right">Total</th>
-                                    <th className="px-6 py-3 text-right">Actions</th>
+                                    <th className="px-4 py-3">অর্ডার #</th>
+                                    <th className="px-5 py-3">গ্রাহক ও ট্রাস্ট স্কোর</th>
+                                    <th className="px-4 py-3">তারিখ</th>
+                                    <th className="px-4 py-3">স্ট্যাটাস</th>
+                                    <th className="px-4 py-3">Steadfast কুরিয়ার</th>
+                                    <th className="px-4 py-3">পেমেন্ট</th>
+                                    <th className="px-4 py-3 text-right">মোট টাকা</th>
+                                    <th className="px-5 py-3 text-right">অ্যাকশন</th>
                                 </tr>
                             </thead>
-                            <tbody className="divide-y">
+                            <tbody className="divide-y divide-slate-100">
                                 {orders.map(order => {
                                     const isRowSelected = selectedOrderIds.includes(order.id);
                                     const isDispatched = Boolean(order.trackingNumber);
                                     const isLoadingRow = rowLoading[order.id];
+                                    const cleanPhone = formatCleanPhone(order.phone);
 
                                     return (
-                                        <tr key={order.id} className={`hover:bg-gray-50 transition ${isRowSelected ? "bg-blue-50/40" : ""}`}>
+                                        <tr key={order.id} className={`hover:bg-slate-50/80 transition ${isRowSelected ? "bg-emerald-50/40" : ""}`}>
                                             <td className="px-4 py-3 text-center">
                                                 <input
                                                     type="checkbox"
                                                     checked={isRowSelected}
                                                     onChange={() => handleToggleSelectRow(order.id)}
-                                                    className="rounded border-gray-300 text-blue-600 focus:ring-blue-500"
+                                                    className="rounded border-slate-300 text-emerald-600 focus:ring-emerald-500"
                                                 />
                                             </td>
-                                            <td className="px-4 py-3 font-medium text-blue-600">
-                                                <Link href={`/admin/orders/${order.id}`} className="hover:underline">
+
+                                            {/* Order Number */}
+                                            <td className="px-4 py-3 font-semibold">
+                                                <Link href={`/admin/orders/${order.id}`} className="text-emerald-700 hover:text-emerald-900 hover:underline font-mono">
                                                     {order.orderNumber}
                                                 </Link>
                                             </td>
-                                            <td className="px-6 py-3">
-                                                <div className="font-semibold text-gray-900">{order.customerName}</div>
-                                                <div className="text-xs text-gray-500 font-mono mb-1">{order.phone}</div>
+
+                                            {/* Customer Info & Trust Score + Quick Contact */}
+                                            <td className="px-5 py-3">
+                                                <div className="font-semibold text-slate-900">{order.customerName}</div>
+                                                
+                                                {/* Phone & 1-Click WhatsApp / Call */}
+                                                <div className="flex items-center gap-2 mt-0.5 mb-1.5">
+                                                    <span className="text-[11px] text-slate-500 font-mono">{order.phone}</span>
+                                                    {cleanPhone && (
+                                                        <div className="flex items-center gap-1">
+                                                            <a
+                                                                href={`https://wa.me/${cleanPhone}?text=${encodeURIComponent(`হ্যালো ${order.customerName || ''}, Pashora Shop থেকে আপনার অর্ডার #${order.orderNumber} এর কনফার্মেশনের জন্য যোগাযোগ করছি।`)}`}
+                                                                target="_blank"
+                                                                rel="noopener noreferrer"
+                                                                className="text-emerald-600 hover:text-emerald-800 p-0.5 rounded hover:bg-emerald-50"
+                                                                title="WhatsApp-এ মেসেজ দিন"
+                                                            >
+                                                                <MessageCircle className="w-3.5 h-3.5" />
+                                                            </a>
+                                                            <a
+                                                                href={`tel:${order.phone}`}
+                                                                className="text-blue-600 hover:text-blue-800 p-0.5 rounded hover:bg-blue-50"
+                                                                title="সরাসরি কল দিন"
+                                                            >
+                                                                <Phone className="w-3.5 h-3.5" />
+                                                            </a>
+                                                        </div>
+                                                    )}
+                                                </div>
+
                                                 <CustomerTrustBadge score={order.customerScore} isAbnormal={order.isAbnormal} />
                                             </td>
-                                            <td className="px-4 py-3 text-gray-500 text-xs">
+
+                                            {/* Date */}
+                                            <td className="px-4 py-3 text-slate-500 tabular-nums">
                                                 {new Date(order.createdAt).toLocaleDateString()}
                                             </td>
+
+                                            {/* Status Badge */}
                                             <td className="px-4 py-3">
-                                                <span className={`px-2 py-0.5 rounded text-xs font-bold border ${statusColors[order.status] || "bg-gray-100"}`}>
+                                                <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold border ${statusColors[order.status] || "bg-slate-100 text-slate-700"}`}>
                                                     {order.status}
                                                 </span>
                                             </td>
+
+                                            {/* Steadfast Courier Control */}
                                             <td className="px-4 py-3">
                                                 {isDispatched ? (
                                                     <div className="space-y-1">
                                                         <div className="flex items-center gap-1.5">
-                                                            <span className="font-mono text-xs font-bold text-blue-700 bg-blue-50 px-2 py-0.5 rounded border border-blue-200">
+                                                            <span className="font-mono text-[11px] font-bold text-slate-700 bg-slate-100 px-2 py-0.5 rounded border border-slate-200">
                                                                 {order.trackingNumber}
                                                             </span>
                                                             <a
                                                                 href={`https://steadfast.com.bd/t/${order.trackingNumber}`}
                                                                 target="_blank"
                                                                 rel="noopener noreferrer"
-                                                                className="text-gray-400 hover:text-blue-600"
-                                                                title="Track on Steadfast"
+                                                                className="text-slate-400 hover:text-emerald-700 transition"
+                                                                title="Steadfast-এ ট্র্যাক করুন"
                                                             >
                                                                 <ExternalLink className="w-3.5 h-3.5" />
                                                             </a>
                                                             <button
                                                                 onClick={() => handleSyncSingle(order.id)}
                                                                 disabled={Boolean(isLoadingRow)}
-                                                                className="text-gray-400 hover:text-green-600 transition p-0.5"
-                                                                title="Sync Status from Steadfast"
+                                                                className="text-slate-400 hover:text-emerald-700 transition p-0.5"
+                                                                title="Steadfast স্ট্যাটাস সিঙ্ক করুন"
                                                             >
-                                                                <RefreshCw className={`w-3.5 h-3.5 ${isLoadingRow === 'syncing' ? 'animate-spin text-green-600' : ''}`} />
+                                                                <RefreshCw className={`w-3.5 h-3.5 ${isLoadingRow === 'syncing' ? 'animate-spin text-emerald-600' : ''}`} />
                                                             </button>
                                                         </div>
-                                                        <p className="text-[11px] text-gray-500">Steadfast Courier</p>
+                                                        <p className="text-[10px] text-slate-400">Steadfast Courier</p>
                                                     </div>
                                                 ) : (
                                                     order.status !== "CANCELLED" && (
                                                         <button
                                                             onClick={() => handleDispatchSingle(order.id, order.orderNumber)}
                                                             disabled={Boolean(isLoadingRow)}
-                                                            className="inline-flex items-center gap-1 bg-green-50 hover:bg-green-100 text-green-700 border border-green-200 px-2.5 py-1 rounded text-xs font-semibold transition"
+                                                            className="inline-flex items-center gap-1.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 px-2.5 py-1 rounded-md text-xs font-semibold transition active:scale-95"
                                                         >
                                                             {isLoadingRow === 'dispatching' ? (
                                                                 <>
-                                                                    <Loader2 className="w-3 h-3 animate-spin" /> Sending...
+                                                                    <Loader2 className="w-3 h-3 animate-spin" /> বুকিং হচ্ছে...
                                                                 </>
                                                             ) : (
                                                                 <>
-                                                                    <Truck className="w-3 h-3" /> Steadfast-এ পাঠান
+                                                                    <Truck className="w-3.5 h-3.5" /> Steadfast বুকিং
                                                                 </>
                                                             )}
                                                         </button>
                                                     )
                                                 )}
                                             </td>
+
+                                            {/* Payment */}
                                             <td className="px-4 py-3">
-                                                <div className="text-xs font-bold">{order.paymentMethod}</div>
-                                                <span className={`text-xs ${order.paymentStatus === "PAID" ? "text-green-600 font-semibold" : "text-orange-500"}`}>
+                                                <div className="text-xs font-semibold text-slate-800">{order.paymentMethod}</div>
+                                                <span className={`text-[10px] font-bold ${
+                                                    order.paymentStatus === "PAID" ? "text-emerald-600" : "text-amber-600"
+                                                }`}>
                                                     {order.paymentStatus}
                                                 </span>
                                             </td>
-                                            <td className="px-4 py-3 text-right font-semibold">
-                                                ৳{order.total}
+
+                                            {/* Total */}
+                                            <td className="px-4 py-3 text-right font-bold text-slate-900 tabular-nums">
+                                                ৳ {Number(order.total || 0).toLocaleString()}
                                             </td>
-                                            <td className="px-6 py-3 text-right">
-                                                <Link
-                                                    href={`/admin/orders/${order.id}`}
-                                                    className="inline-flex items-center gap-1 bg-white border border-gray-200 text-gray-700 px-3 py-1.5 rounded-lg hover:bg-gray-50 transition text-xs font-medium shadow-sm"
-                                                >
-                                                    <Eye className="w-3.5 h-3.5" />
-                                                    View
-                                                </Link>
+
+                                            {/* Actions */}
+                                            <td className="px-5 py-3 text-right">
+                                                <div className="flex items-center justify-end gap-1.5">
+                                                    <Link
+                                                        href={`/admin/orders/${order.id}`}
+                                                        className="inline-flex items-center gap-1 bg-white border border-slate-200 text-slate-700 hover:text-slate-900 px-2.5 py-1.5 rounded-lg hover:bg-slate-50 transition text-xs font-medium shadow-2xs"
+                                                        title="বিস্তারিত দেখুন"
+                                                    >
+                                                        <Eye className="w-3.5 h-3.5" />
+                                                        View
+                                                    </Link>
+                                                    <button
+                                                        onClick={() => handleDeleteSingle(order.id, order.orderNumber)}
+                                                        disabled={isLoadingRow === 'deleting'}
+                                                        className="inline-flex items-center p-1.5 rounded-lg border border-slate-200 text-slate-400 hover:text-rose-600 hover:bg-rose-50 hover:border-rose-200 transition text-xs disabled:opacity-50"
+                                                        title="অর্ডার ডিলিট করুন"
+                                                    >
+                                                        {isLoadingRow === 'deleting' ? (
+                                                            <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                                                        ) : (
+                                                            <Trash2 className="w-3.5 h-3.5" />
+                                                        )}
+                                                    </button>
+                                                </div>
                                             </td>
                                         </tr>
                                     );
@@ -546,20 +708,24 @@ function AdminOrdersContent() {
 
                 {/* Pagination */}
                 {pagination.pages > 1 && (
-                    <div className="p-4 border-t flex justify-center items-center gap-2">
+                    <div className="p-3.5 border-t border-slate-100 flex justify-center items-center gap-1.5 bg-slate-50/50">
                         <button
                             disabled={page <= 1}
                             onClick={() => updatePage(page - 1)}
-                            className="w-10 h-10 flex items-center justify-center border border-gray-200 rounded-xl disabled:opacity-40 hover:bg-gray-100 transition bg-white"
+                            className="w-8 h-8 flex items-center justify-center border border-slate-200 rounded-lg disabled:opacity-40 hover:bg-white transition bg-white shadow-2xs"
                         >
-                            <ChevronLeft className="w-4 h-4" />
+                            <ChevronLeft className="w-4 h-4 text-slate-600" />
                         </button>
                         <div className="flex items-center gap-1">
                             {Array.from({ length: pagination.pages }, (_, i) => i + 1).map(p => (
                                 <button
                                     key={p}
                                     onClick={() => updatePage(p)}
-                                    className={`w-10 h-10 rounded-xl text-sm font-medium transition ${p === page ? "bg-red-600 text-white shadow" : "border border-gray-200 hover:bg-gray-100 text-gray-600 bg-white"}`}
+                                    className={`w-8 h-8 rounded-lg text-xs font-semibold transition ${
+                                        p === page 
+                                            ? "bg-emerald-600 text-white shadow-xs" 
+                                            : "border border-slate-200 hover:bg-white text-slate-600 bg-white"
+                                    }`}
                                 >
                                     {p}
                                 </button>
@@ -568,9 +734,9 @@ function AdminOrdersContent() {
                         <button
                             disabled={page >= pagination.pages}
                             onClick={() => updatePage(page + 1)}
-                            className="w-10 h-10 flex items-center justify-center border border-gray-200 rounded-xl disabled:opacity-40 hover:bg-gray-100 transition bg-white"
+                            className="w-8 h-8 flex items-center justify-center border border-slate-200 rounded-lg disabled:opacity-40 hover:bg-white transition bg-white shadow-2xs"
                         >
-                            <ChevronRight className="w-4 h-4" />
+                            <ChevronRight className="w-4 h-4 text-slate-600" />
                         </button>
                     </div>
                 )}
@@ -581,7 +747,7 @@ function AdminOrdersContent() {
 
 export default function AdminOrdersPage() {
     return (
-        <Suspense fallback={<div className="p-8 text-center text-gray-500 hover:animate-pulse">Loading orders...</div>}>
+        <Suspense fallback={<div className="p-12 text-center text-slate-400 text-xs">অর্ডার তালিকা প্রস্তুত করা হচ্ছে...</div>}>
             <AdminOrdersContent />
         </Suspense>
     );

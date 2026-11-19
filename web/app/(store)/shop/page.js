@@ -9,10 +9,11 @@ export async function generateMetadata(props) {
     const categoryId = searchParams.categoryId;
     const subGroupId = searchParams.subGroupId;
     const subItemId = searchParams.subItemId;
+    const siteUrl = getSiteUrl();
 
-    let title = "Shop All Products | Pashora Shop";
-    let description = "Explore all products at Pashora Shop. Authentic and trending store in Bangladesh.";
-    let canonical = "/shop";
+    let title = "সকল পণ্য কিনুন | Shop All Products | Pashora Shop";
+    let description = "পাশোরা শপের সব ধরনের ট্রেন্ডি ও প্রিমিয়াম পণ্যের বিশাল কালেকশন। গ্যাজেট, ফ্যাশন ও হোম অ্যাপ্লায়েন্স সেরা দামে কিনুন। ক্যাশ অন ডেলিভারি সুবিধা।";
+    let canonical = `${siteUrl}/shop`;
 
     try {
         if (subItemId) {
@@ -22,8 +23,8 @@ export async function generateMetadata(props) {
             });
             if (subItem) {
                 title = `${subItem.name} - ${subItem.group?.name || ""} | Pashora Shop`;
-                description = `Browse our exclusive ${subItem.name} collection at Pashora Shop. Best price and quality guaranteed.`;
-                canonical = `/shop?categoryId=${categoryId}&subGroupId=${subGroupId}&subItemId=${subItemId}`;
+                description = `Browse our exclusive ${subItem.name} collection at Pashora Shop. Best price, cash on delivery, and 100% authentic quality.`;
+                canonical = `${siteUrl}/shop?categoryId=${categoryId}&subGroupId=${subGroupId}&subItemId=${subItemId}`;
             }
         } else if (subGroupId) {
             const subGroup = await prisma.subcategoryGroup.findUnique({
@@ -32,15 +33,15 @@ export async function generateMetadata(props) {
             });
             if (subGroup) {
                 title = `${subGroup.name} - ${subGroup.category?.name || ""} | Pashora Shop`;
-                description = `Browse our exclusive ${subGroup.name} collection at Pashora Shop. Best price and quality guaranteed.`;
-                canonical = `/shop?categoryId=${categoryId}&subGroupId=${subGroupId}`;
+                description = `Browse our exclusive ${subGroup.name} collection at Pashora Shop. Best price, cash on delivery, and 100% authentic quality.`;
+                canonical = `${siteUrl}/shop?categoryId=${categoryId}&subGroupId=${subGroupId}`;
             }
         } else if (categoryId) {
             const category = await prisma.category.findUnique({ where: { id: categoryId } });
             if (category) {
                 title = `${category.name} Collection | Pashora Shop`;
-                description = `Browse our exclusive ${category.name} collection at Pashora Shop. Best price and quality guaranteed.`;
-                canonical = `/shop?categoryId=${categoryId}`;
+                description = `Browse our exclusive ${category.name} collection at Pashora Shop. Best price, cash on delivery, and 100% authentic quality.`;
+                canonical = `${siteUrl}/shop?categoryId=${categoryId}`;
             }
         }
     } catch (e) {
@@ -52,6 +53,21 @@ export async function generateMetadata(props) {
         description,
         alternates: {
             canonical
+        },
+        openGraph: {
+            title,
+            description,
+            url: canonical,
+            siteName: "Pashora Shop",
+            images: [{ url: `${siteUrl}/logo.png`, width: 1200, height: 630, alt: "Pashora Shop" }],
+            locale: "bn_BD",
+            type: "website",
+        },
+        twitter: {
+            card: "summary_large_image",
+            title,
+            description,
+            images: [`${siteUrl}/logo.png`],
         }
     };
 }

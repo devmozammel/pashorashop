@@ -76,8 +76,41 @@ export default async function FlashSalePage() {
         });
     }
 
+    const siteUrl = getSiteUrl();
+    const itemListJsonLd = products.length > 0 ? {
+        "@context": "https://schema.org",
+        "@type": "ItemList",
+        "name": "Flash Sale - সীমিত সময়ের অফার",
+        "numberOfItems": products.length,
+        "itemListElement": products.map((p, i) => ({
+            "@type": "ListItem",
+            "position": i + 1,
+            "url": `${siteUrl}/product/${p.slug}`,
+            "name": p.name
+        }))
+    } : null;
+
+    const breadcrumbLd = {
+        "@context": "https://schema.org",
+        "@type": "BreadcrumbList",
+        "itemListElement": [
+            { "@type": "ListItem", "position": 1, "name": "হোম", "item": siteUrl },
+            { "@type": "ListItem", "position": 2, "name": "ফ্ল্যাশ সেল", "item": `${siteUrl}/flash-sale` }
+        ]
+    };
+
     return (
         <div className="min-h-screen bg-gray-50">
+            {itemListJsonLd && (
+                <script
+                    type="application/ld+json"
+                    dangerouslySetInnerHTML={{ __html: JSON.stringify(itemListJsonLd) }}
+                />
+            )}
+            <script
+                type="application/ld+json"
+                dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbLd) }}
+            />
             {/* ── HEADER SECTION ── */}
             <div className="bg-white border-b border-gray-100 relative overflow-hidden">
                 {/* Decorative background elements */}

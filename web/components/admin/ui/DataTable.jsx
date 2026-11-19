@@ -1,9 +1,9 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { Search, ChevronLeft, ChevronRight } from "lucide-react";
+import { Search, ChevronLeft, ChevronRight, Inbox } from "lucide-react";
 
-export default function DataTable({ columns, data, searchKey = "name", onSearch, onSelectionChange }) {
+export default function DataTable({ columns, data = [], searchKey = "name", onSearch, onSelectionChange }) {
     const [searchTerm, setSearchTerm] = useState("");
     const itemsPerPage = 10;
 
@@ -28,7 +28,7 @@ export default function DataTable({ columns, data, searchKey = "name", onSearch,
         }
     }, [currentPage, storageKey]);
 
-    // Reset selection when data changes entirely (optional, depending on UX desired)
+    // Notify parent on selection change
     useEffect(() => {
         if (onSelectionChange) {
             onSelectionChange(Array.from(selectedIds));
@@ -36,7 +36,7 @@ export default function DataTable({ columns, data, searchKey = "name", onSearch,
     }, [selectedIds, onSelectionChange]);
 
     // Filter Logic
-    const filteredData = data.filter(item => {
+    const filteredData = (data || []).filter(item => {
         if (!searchTerm) return true;
         const val = item[searchKey];
         return val && String(val).toLowerCase().includes(searchTerm.toLowerCase());
@@ -45,7 +45,6 @@ export default function DataTable({ columns, data, searchKey = "name", onSearch,
     // Pagination Logic
     const totalPages = Math.ceil(filteredData.length / itemsPerPage);
 
-    // Adjust page if it exceeds total pages after filter or delete
     useEffect(() => {
         if (totalPages > 0 && currentPage > totalPages) {
             setCurrentPage(totalPages);
@@ -75,75 +74,83 @@ export default function DataTable({ columns, data, searchKey = "name", onSearch,
     };
 
     return (
-        <div className="space-y-4">
+        <div className="space-y-3.5">
             {/* Toolbar */}
-            <div className="flex items-center justify-between">
-                <div className="relative w-64">
-                    <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-gray-500" />
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div className="relative w-full sm:w-72">
+                    <Search className="absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
                     <input
                         type="text"
-                        placeholder="Search..."
+                        placeholder="খুঁজুন (Search)..."
                         value={searchTerm}
                         onChange={(e) => {
                             setSearchTerm(e.target.value);
-                            setCurrentPage(1); // Reset to first page
+                            setCurrentPage(1);
                         }}
-                        className="pl-9 h-9 w-full rounded-md border border-gray-300 bg-transparent px-3 py-1 text-sm shadow-sm transition-colors placeholder:text-gray-400 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-blue-600"
+                        className="pl-9 pr-3 h-9 w-full rounded-lg border border-slate-200 bg-white text-xs sm:text-sm text-slate-900 shadow-2xs transition placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-600"
                     />
                 </div>
-                <div className="text-sm text-gray-500">
-                    Showing {paginatedData.length} of {filteredData.length} results
+                <div className="text-xs text-slate-500 tabular-nums font-medium">
+                    মোট {filteredData.length} টির মধ্যে {paginatedData.length} টি দেখানো হচ্ছে
                 </div>
             </div>
 
-            {/* Table */}
-            <div className="rounded-md border bg-white overflow-hidden">
+            {/* Table Container */}
+            <div className="rounded-xl border border-slate-200/90 bg-white overflow-hidden shadow-xs">
                 <div className="overflow-x-auto">
-                    <table className="w-full text-sm text-left">
-                        <thead className="bg-gray-50 text-gray-600 border-b">
+                    <table className="w-full text-xs text-left">
+                        <thead className="bg-slate-50/80 text-slate-500 border-b border-slate-200/80 uppercase tracking-wider text-[11px] font-semibold">
                             <tr>
                                 {onSelectionChange && (
-                                    <th className="px-4 py-3 w-12">
+                                    <th className="px-4 py-3 w-10 text-center">
                                         <input
                                             type="checkbox"
-                                            className="rounded border-gray-300 text-blue-600 focus:ring-blue-500"
+                                            className="rounded border-slate-300 text-emerald-600 focus:ring-emerald-500"
                                             checked={filteredData.length > 0 && selectedIds.size === filteredData.length}
                                             onChange={handleSelectAll}
                                         />
                                     </th>
                                 )}
                                 {columns.map((col, idx) => (
-                                    <th key={idx} className="px-4 py-3 font-medium">
+                                    <th key={idx} className="px-4 py-3">
                                         {col.header}
                                     </th>
                                 ))}
                             </tr>
                         </thead>
-                        <tbody className="divide-y">
+                        <tbody className="divide-y divide-slate-100">
                             {paginatedData.length > 0 ? (
-                                paginatedData.map((row, rowIdx) => (
-                                    <tr key={row.id || rowIdx} className="hover:bg-gray-50 transition-colors">
-                                        {onSelectionChange && (
-                                            <td className="px-4 py-3 align-middle">
-                                                <input
-                                                    type="checkbox"
-                                                    className="rounded border-gray-300 text-blue-600 focus:ring-blue-500"
-                                                    checked={selectedIds.has(row.id)}
-                                                    onChange={() => handleSelectRow(row.id)}
-                                                />
-                                            </td>
-                                        )}
-                                        {columns.map((col, colIdx) => (
-                                            <td key={colIdx} className="px-4 py-3 align-middle text-gray-700">
-                                                {col.accessor ? row[col.accessor] : col.cell(row)}
-                                            </td>
-                                        ))}
-                                    </tr>
-                                ))
+                                paginatedData.map((row, rowIdx) => {
+                                    const isSelected = selectedIds.has(row.id);
+                                    return (
+                                        <tr 
+                                            key={row.id || rowIdx} 
+                                            className={`hover:bg-slate-50/80 transition-colors ${isSelected ? "bg-emerald-50/30" : ""}`}
+                                        >
+                                            {onSelectionChange && (
+                                                <td className="px-4 py-3 text-center align-middle">
+                                                    <input
+                                                        type="checkbox"
+                                                        className="rounded border-slate-300 text-emerald-600 focus:ring-emerald-500"
+                                                        checked={isSelected}
+                                                        onChange={() => handleSelectRow(row.id)}
+                                                    />
+                                                </td>
+                                            )}
+                                            {columns.map((col, colIdx) => (
+                                                <td key={colIdx} className="px-4 py-3 align-middle text-slate-700">
+                                                    {col.accessor ? row[col.accessor] : col.cell(row)}
+                                                </td>
+                                            ))}
+                                        </tr>
+                                    );
+                                })
                             ) : (
                                 <tr>
-                                    <td colSpan={columns.length + (onSelectionChange ? 1 : 0)} className="px-4 py-8 text-center text-gray-500">
-                                        No results found.
+                                    <td colSpan={columns.length + (onSelectionChange ? 1 : 0)} className="px-4 py-16 text-center text-slate-400">
+                                        <Inbox className="w-8 h-8 mx-auto mb-2 opacity-30" />
+                                        <p className="font-semibold text-slate-600 text-sm">কোনো তথ্য পাওয়া যায়নি</p>
+                                        <p className="text-xs mt-0.5">অনুসন্ধানের কি-ওয়ার্ড পরিবর্তন করে দেখুন।</p>
                                     </td>
                                 </tr>
                             )}
@@ -154,20 +161,24 @@ export default function DataTable({ columns, data, searchKey = "name", onSearch,
 
             {/* Pagination Controls */}
             {totalPages > 1 && (
-                <div className="flex items-center justify-center gap-2 mt-6">
+                <div className="flex items-center justify-center gap-1.5 pt-2">
                     <button
                         onClick={() => setCurrentPage(p => Math.max(1, p - 1))}
                         disabled={currentPage === 1}
-                        className="w-10 h-10 flex items-center justify-center border border-gray-200 rounded-xl disabled:opacity-40 hover:bg-gray-100 transition bg-white"
+                        className="w-8 h-8 flex items-center justify-center border border-slate-200 rounded-lg disabled:opacity-40 hover:bg-slate-50 transition bg-white shadow-2xs"
                     >
-                        <ChevronLeft className="h-4 w-4" />
+                        <ChevronLeft className="h-4 w-4 text-slate-600" />
                     </button>
                     <div className="flex items-center gap-1">
                         {Array.from({ length: totalPages }, (_, i) => i + 1).map(p => (
                             <button
                                 key={p}
                                 onClick={() => setCurrentPage(p)}
-                                className={`w-10 h-10 rounded-xl text-sm font-medium transition ${p === currentPage ? "bg-red-600 text-white shadow" : "border border-gray-200 hover:bg-gray-100 text-gray-600 bg-white"}`}
+                                className={`w-8 h-8 rounded-lg text-xs font-semibold transition ${
+                                    p === currentPage 
+                                        ? "bg-emerald-600 text-white shadow-xs" 
+                                        : "border border-slate-200 hover:bg-slate-50 text-slate-600 bg-white"
+                                }`}
                             >
                                 {p}
                             </button>
@@ -176,9 +187,9 @@ export default function DataTable({ columns, data, searchKey = "name", onSearch,
                     <button
                         onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))}
                         disabled={currentPage === totalPages}
-                        className="w-10 h-10 flex items-center justify-center border border-gray-200 rounded-xl disabled:opacity-40 hover:bg-gray-100 transition bg-white"
+                        className="w-8 h-8 flex items-center justify-center border border-slate-200 rounded-lg disabled:opacity-40 hover:bg-slate-50 transition bg-white shadow-2xs"
                     >
-                        <ChevronRight className="h-4 w-4" />
+                        <ChevronRight className="h-4 w-4 text-slate-600" />
                     </button>
                 </div>
             )}

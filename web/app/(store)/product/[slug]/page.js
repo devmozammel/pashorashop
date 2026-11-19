@@ -25,22 +25,29 @@ export async function generateMetadata(props) {
             shortDesc: true,
             description: true,
             price: true,
+            salePrice: true,
+            discountPrice: true,
             metaTitle: true,
             metaDescription: true,
             metaKeywords: true,
             images: true,
             productImages: {
                 orderBy: { sortOrder: 'asc' },
-                take: 1
+                take: 4
             }
         }
     });
 
     if (!product) return {};
 
-    const title = product.metaTitle || product.name;
+    const effectivePrice = product.salePrice || product.discountPrice || product.price || 0;
+    const title = product.metaTitle || `${product.name} | Pashora Shop`;
     const description = product.metaDescription || product.shortDesc || product.description?.substring(0, 160) || `Buy ${product.name} at Pashora Shop`;
-    const image = product.productImages[0]?.url || (typeof product.images === 'string' ? JSON.parse(product.images)[0] : product.images?.[0]) || "/logo.png";
+    const imagesList = product.productImages?.length > 0 
+        ? product.productImages.map(img => img.url) 
+        : (typeof product.images === 'string' ? JSON.parse(product.images) : product.images) || ["/logo.png"];
+    const firstImage = imagesList[0] || "/logo.png";
+    const cleanImageUrl = firstImage.includes("res.cloudinary.com") ? firstImage.replace(/\.webp($|\?)/i, '.jpg$1') : firstImage;
     const keywords = product.metaKeywords || "";
     const siteUrl = getSiteUrl();
 
@@ -52,18 +59,31 @@ export async function generateMetadata(props) {
             canonical: `${siteUrl}/product/${slug}`,
         },
         openGraph: {
-            title: product.name,
+            title: title,
             description: description,
-            images: [{ url: image, width: 1200, height: 630, alt: product.name }],
+            url: `${siteUrl}/product/${slug}`,
+            images: imagesList.slice(0, 4).map(u => ({
+                url: u.includes("res.cloudinary.com") ? u.replace(/\.webp($|\?)/i, '.jpg$1') : u,
+                width: 1200,
+                height: 630,
+                alt: product.name
+            })),
             type: "website",
             siteName: "Pashora Shop",
             locale: "bn_BD",
         },
+        other: {
+            "product:price:amount": String(effectivePrice),
+            "product:price:currency": "BDT",
+            "product:availability": "in stock",
+            "product:condition": "new",
+            "product:brand": "Pashora Shop"
+        },
         twitter: {
             card: "summary_large_image",
-            title: product.name,
+            title: title,
             description: description,
-            images: [image],
+            images: [cleanImageUrl],
         }
     };
 }
@@ -172,8 +192,44 @@ export default async function ProductPage(props) {
             "url": `${siteUrl}/product/${product.slug}`,
             "priceCurrency": "BDT",
             "price": product.salePrice || product.price,
+            "priceValidUntil": "2027-12-31",
             "availability": product.stock > 0 ? "https://schema.org/InStock" : "https://schema.org/OutOfStock",
-            "itemCondition": "https://schema.org/NewCondition"
+            "itemCondition": "https://schema.org/NewCondition",
+            "hasMerchantReturnPolicy": {
+                "@type": "MerchantReturnPolicy",
+                "applicableCountry": "BD",
+                "returnPolicyCategory": "https://schema.org/MerchantReturnFiniteReturnWindow",
+                "merchantReturnDays": 7,
+                "returnMethod": "https://schema.org/ReturnByMail",
+                "returnFees": "https://schema.org/FreeReturn"
+            },
+            "shippingDetails": {
+                "@type": "OfferShippingDetails",
+                "shippingRate": {
+                    "@type": "MonetaryAmount",
+                    "value": "70",
+                    "currency": "BDT"
+                },
+                "shippingDestination": {
+                    "@type": "DefinedRegion",
+                    "addressCountry": "BD"
+                },
+                "deliveryTime": {
+                    "@type": "ShippingDeliveryTime",
+                    "handlingTime": {
+                        "@type": "QuantitativeValue",
+                        "minValue": 0,
+                        "maxValue": 1,
+                        "unitCode": "DAY"
+                    },
+                    "transitTime": {
+                        "@type": "QuantitativeValue",
+                        "minValue": 1,
+                        "maxValue": 3,
+                        "unitCode": "DAY"
+                    }
+                }
+            }
         }
     };
 

@@ -1,40 +1,49 @@
 import { getSiteUrl } from "@/lib/siteUrl";
 import { prisma } from "@/lib/prisma";
-import { serializePrisma } from "@/lib/serialize";
-import ProductGrid from "@/components/storefront/ProductGrid";
-import { notFound, permanentRedirect } from "next/navigation";
-import Link from "next/link";
-import { ArrowLeft } from "lucide-react";
+import { notFound } from "next/navigation";
+import { Suspense } from "react";
+import ShopClient from "../../shop/ShopClient";
+import { Loader2 } from "lucide-react";
 
 export const dynamic = "force-dynamic";
 
 export async function generateMetadata(props) {
     const params = await props.params;
     const { slug } = params;
+    const siteUrl = getSiteUrl();
 
-    if (!slug) return { title: "Category Not Found" };
+    if (!slug) return { title: "Category Not Found | Pashora Shop" };
 
     const category = await prisma.category.findUnique({
         where: { slug }
     });
 
-    if (!category) return { title: "Category Not Found" };
+    if (!category) return { title: "Category Not Found | Pashora Shop" };
+
+    const title = `${category.name} কালেকশন | Best Price in BD | Pashora Shop`;
+    const description = `বাংলাদেশে সেরা দামে অরিজিনাল ${category.name} কালেকশন কিনুন। ক্যাশ অন ডেলিভারি ও দ্রুত হোম ডেলিভারি সুবিধা Pashora Shop-এ।`;
+    const canonical = `${siteUrl}/category/${slug}`;
 
     return {
-        title: `${category.name} | Authentic Bazar`,
-        description: `Shop our ${category.name} collection.`,
-    };
-}
-
-// Recursively get all category IDs (self + descendants)
-function getCategoryIds(category) {
-    let ids = [category.id];
-    if (category.children) {
-        for (const child of category.children) {
-            ids = ids.concat(getCategoryIds(child));
+        title,
+        description,
+        alternates: { canonical },
+        openGraph: {
+            title,
+            description,
+            url: canonical,
+            siteName: "Pashora Shop",
+            images: [{ url: `${siteUrl}/logo.png`, width: 1200, height: 630, alt: `${category.name} - Pashora Shop` }],
+            locale: "bn_BD",
+            type: "website",
+        },
+        twitter: {
+            card: "summary_large_image",
+            title,
+            description,
+            images: [`${siteUrl}/logo.png`],
         }
-    }
-    return ids;
+    };
 }
 
 export default async function CategoryPage(props) {
@@ -43,29 +52,24 @@ export default async function CategoryPage(props) {
 
     if (!slug) notFound();
 
-    // Fetch category with subcategory groups
     const category = await prisma.category.findUnique({
-        where: { slug },
-        include: {
-            subcategoryGroups: {
-                where: { isActive: true },
-                orderBy: { sortOrder: 'asc' }
-            }
-        }
+        where: { slug }
     });
 
     if (!category || !category.isActive) {
         notFound();
     }
 
-    // Fetch products for ItemList schema
+    const siteUrl = getSiteUrl();
+
+    // Fetch products for ItemList Structured Data
     const products = await prisma.product.findMany({
         where: { categoryId: category.id, isActive: true },
         select: { name: true, slug: true },
-        take: 20
+        take: 24,
+        orderBy: { createdAt: "desc" }
     });
 
-    const siteUrl = getSiteUrl();
     const itemListJsonLd = {
         "@context": "https://schema.org",
         "@type": "ItemList",
@@ -79,5 +83,32 @@ export default async function CategoryPage(props) {
         }))
     };
 
-    permanentRedirect(`/shop?categoryId=${category.id}`);
+    const breadcrumbLd = {
+        "@context": "https://schema.org",
+        "@type": "BreadcrumbList",
+        "itemListElement": [
+            { "@type": "ListItem", "position": 1, "name": "হোম", "item": siteUrl },
+            { "@type": "ListItem", "position": 2, "name": category.name, "item": `${siteUrl}/category/${category.slug}` }
+        ]
+    };
+
+    return (
+        <>
+            <script
+                type="application/ld+json"
+                dangerouslySetInnerHTML={{ __html: JSON.stringify(itemListJsonLd) }}
+            />
+            <script
+                type="application/ld+json"
+                dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbLd) }}
+            />
+            <Suspense fallback={
+                <div className="min-h-screen bg-gray-50 flex items-center justify-center">
+                    <Loader2 className="w-8 h-8 animate-spin text-gray-400" />
+                </div>
+            }>
+                <ShopClient initialCategoryId={category.id} />
+            </Suspense>
+        </>
+    );
 }
