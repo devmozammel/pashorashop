@@ -5,7 +5,8 @@ import AdminShell from "@/components/admin/AdminShell";
 import { 
     ArrowLeft, Package, User, MapPin, Truck, CreditCard, Clock, 
     MessageSquare, Loader2, Save, RefreshCw, ExternalLink, ShieldAlert, 
-    ShieldCheck, Star, AlertTriangle, Ban, CheckCircle, Trash2 
+    ShieldCheck, Star, AlertTriangle, Ban, CheckCircle, Trash2,
+    Phone, MessageCircle, Copy, Check, Edit3, X
 } from "lucide-react";
 import Link from "next/link";
 import { toast } from "sonner";
@@ -30,6 +31,104 @@ export default function OrderDetailsPage({ params }) {
     const [blacklistLoading, setBlacklistLoading] = useState(false);
     const [fraudCheckLoading, setFraudCheckLoading] = useState(false);
     const [deleteLoading, setDeleteLoading] = useState(false);
+    const [isEditCustomerModalOpen, setIsEditCustomerModalOpen] = useState(false);
+    const [editForm, setEditForm] = useState({
+        customerName: "",
+        phone: "",
+        address: "",
+        city: "",
+        deliveryArea: "INSIDE_DHAKA"
+    });
+    const [editLoading, setEditLoading] = useState(false);
+    const [copied, setCopied] = useState(false);
+
+    const formatCleanPhone = (raw) => {
+        const digits = String(raw || "").replace(/\D/g, "");
+        if (!digits) return null;
+        if (digits.startsWith("01")) return `88${digits}`;
+        if (digits.startsWith("1")) return `880${digits}`;
+        if (digits.startsWith("8801")) return digits;
+        return digits;
+    };
+
+    const handleCopyCustomerDetails = async () => {
+        if (!order) return;
+        const textToCopy = `নাম: ${order.customerName || "N/A"}\nফোন: ${order.phone || "N/A"}\nঠিকানা: ${order.address || "N/A"}${order.city ? `, ${order.city}` : ""}\nঅর্ডার: #${order.orderNumber}\nমোট বিল: ৳${order.total || 0} (${order.paymentMethod || "COD"})`;
+        
+        try {
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+                await navigator.clipboard.writeText(textToCopy);
+            } else {
+                const textArea = document.createElement("textarea");
+                textArea.value = textToCopy;
+                document.body.appendChild(textArea);
+                textArea.select();
+                document.execCommand("copy");
+                document.body.removeChild(textArea);
+            }
+            setCopied(true);
+            toast.success("কাস্টমার তথ্য কপি হয়েছে!");
+            setTimeout(() => setCopied(false), 2000);
+        } catch (err) {
+            toast.error("তথ্য কপি করতে সমস্যা হয়েছে");
+        }
+    };
+
+    const handleOpenEditModal = () => {
+        if (!order) return;
+        setEditForm({
+            customerName: order.customerName || "",
+            phone: order.phone || "",
+            address: order.address || "",
+            city: order.city || "",
+            deliveryArea: order.deliveryArea || "INSIDE_DHAKA"
+        });
+        setIsEditCustomerModalOpen(true);
+    };
+
+    const handleSaveCustomerInfo = async (e) => {
+        e.preventDefault();
+        if (!editForm.customerName.trim()) {
+            toast.error("কাস্টমারের নাম লিখুন");
+            return;
+        }
+        if (!editForm.phone.trim()) {
+            toast.error("ফোন নম্বর লিখুন");
+            return;
+        }
+        if (!editForm.address.trim()) {
+            toast.error("ডেলিভারি ঠিকানা লিখুন");
+            return;
+        }
+
+        setEditLoading(true);
+        try {
+            const res = await fetch(`/api/admin/orders/${id}`, {
+                method: "PATCH",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify(editForm)
+            });
+            const data = await res.json();
+            if (data.ok) {
+                toast.success("কাস্টমার তথ্য সফলভাবে আপডেট হয়েছে!");
+                setOrder(prev => ({
+                    ...prev,
+                    customerName: editForm.customerName.trim(),
+                    phone: editForm.phone.trim(),
+                    address: editForm.address.trim(),
+                    city: editForm.city.trim(),
+                    deliveryArea: editForm.deliveryArea
+                }));
+                setIsEditCustomerModalOpen(false);
+            } else {
+                toast.error(data.message || "আপডেট করা যায়নি");
+            }
+        } catch (err) {
+            toast.error("নেটওয়ার্ক সমস্যার কারণে আপডেট ব্যর্থ হয়েছে");
+        } finally {
+            setEditLoading(false);
+        }
+    };
 
     useEffect(() => {
         fetchOrder();
@@ -254,6 +353,7 @@ export default function OrderDetailsPage({ params }) {
     if (!order) return null;
 
     const score = order.customerScore;
+    const cleanPhone = formatCleanPhone(order.phone);
 
     return (
         <AdminShell title={`Order #${order.orderNumber}`}>
@@ -594,36 +694,91 @@ export default function OrderDetailsPage({ params }) {
                         </div>
 
                         {/* Customer & Shipping Info */}
-                        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                            <div className="bg-white rounded-xl shadow-sm border p-6">
-                                <h3 className="font-bold text-gray-800 mb-4 flex items-center gap-2">
-                                    <User className="w-4 h-4 text-gray-500" />
-                                    Customer Info
-                                </h3>
-                                <div className="space-y-3 text-sm">
-                                    <p><span className="text-gray-500 block text-xs">Name</span> {order.customerName}</p>
-                                    <p><span className="text-gray-500 block text-xs">Phone</span> <span className="font-mono">{order.phone}</span></p>
-                                    <p><span className="text-gray-500 block text-xs">Email</span> {order.user?.email || "Guest Checkout"}</p>
-                                    {order.customerNote && (
-                                        <div className="mt-3 p-3 bg-amber-50 rounded-lg border border-amber-200 text-xs text-amber-900">
-                                            <span className="font-bold block mb-1">Customer Note:</span>
-                                            {order.customerNote}
-                                        </div>
-                                    )}
+                        <div className="space-y-3">
+                            <div className="flex flex-wrap items-center justify-between gap-2 px-1">
+                                <h4 className="text-xs font-bold text-gray-500 uppercase tracking-wider">Customer & Delivery Info</h4>
+                                <div className="flex items-center gap-2">
+                                    <button
+                                        type="button"
+                                        onClick={handleCopyCustomerDetails}
+                                        className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg text-xs font-semibold transition active:scale-95 shadow-2xs"
+                                        title="কাস্টমার নাম, ফোন ও ঠিকানা এক ক্লিকে কপি করুন"
+                                    >
+                                        {copied ? <Check className="w-3.5 h-3.5 text-emerald-600" /> : <Copy className="w-3.5 h-3.5 text-slate-500" />}
+                                        {copied ? "কপি হয়েছে!" : "Copy Details"}
+                                    </button>
+                                    <button
+                                        type="button"
+                                        onClick={handleOpenEditModal}
+                                        className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 rounded-lg text-xs font-semibold transition active:scale-95 shadow-2xs"
+                                        title="কাস্টমারের নাম, ফোন বা ঠিকানা এডিট করুন"
+                                    >
+                                        <Edit3 className="w-3.5 h-3.5 text-indigo-600" />
+                                        তথ্য পরিবর্তন (Edit)
+                                    </button>
                                 </div>
                             </div>
 
-                            <div className="bg-white rounded-xl shadow-sm border p-6">
-                                <h3 className="font-bold text-gray-800 mb-4 flex items-center gap-2">
-                                    <MapPin className="w-4 h-4 text-gray-500" />
-                                    Shipping Address
-                                </h3>
-                                <div className="space-y-1 text-sm">
-                                    <p className="font-medium text-gray-900">{order.address}</p>
-                                    {order.city && <p className="text-gray-600">{order.city}</p>}
-                                    <p className="mt-2 text-xs text-gray-600 bg-gray-100 inline-block px-2.5 py-1 rounded font-medium">
-                                        Area: {order.deliveryArea || "Not specified"}
-                                    </p>
+                            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                                <div className="bg-white rounded-xl shadow-sm border p-6">
+                                    <h3 className="font-bold text-gray-800 mb-4 flex items-center justify-between">
+                                        <span className="flex items-center gap-2">
+                                            <User className="w-4 h-4 text-gray-500" />
+                                            Customer Info
+                                        </span>
+                                    </h3>
+                                    <div className="space-y-3 text-sm">
+                                        <div>
+                                            <span className="text-gray-500 block text-xs">Name</span>
+                                            <span className="font-semibold text-gray-900">{order.customerName}</span>
+                                        </div>
+                                        <div>
+                                            <span className="text-gray-500 block text-xs mb-1">Phone & Contact</span>
+                                            <div className="flex flex-wrap items-center gap-2">
+                                                <a 
+                                                    href={`tel:${order.phone}`} 
+                                                    className="font-mono text-gray-900 font-semibold hover:text-blue-600 hover:underline inline-flex items-center gap-1.5 bg-gray-50 hover:bg-blue-50 border px-2.5 py-1 rounded-lg text-xs transition"
+                                                    title="সরাসরি কল দিন (Click to Call)"
+                                                >
+                                                    <Phone className="w-3.5 h-3.5 text-blue-600" />
+                                                    {order.phone}
+                                                </a>
+                                                {cleanPhone && (
+                                                    <a
+                                                        href={`https://wa.me/${cleanPhone}?text=${encodeURIComponent(`হ্যালো ${order.customerName || ''}, Pashora Shop থেকে আপনার অর্ডার #${order.orderNumber} এর ব্যাপারে যোগাযোগ করছি।`)}`}
+                                                        target="_blank"
+                                                        rel="noopener noreferrer"
+                                                        className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 rounded-lg text-xs font-semibold transition shadow-2xs"
+                                                        title="WhatsApp-এ সরাসরি মেসেজ দিন"
+                                                    >
+                                                        <MessageCircle className="w-3.5 h-3.5 text-emerald-600" />
+                                                        WhatsApp
+                                                    </a>
+                                                )}
+                                            </div>
+                                        </div>
+                                        <p><span className="text-gray-500 block text-xs">Email</span> {order.user?.email || "Guest Checkout"}</p>
+                                        {order.customerNote && (
+                                            <div className="mt-3 p-3 bg-amber-50 rounded-lg border border-amber-200 text-xs text-amber-900">
+                                                <span className="font-bold block mb-1">Customer Note:</span>
+                                                {order.customerNote}
+                                            </div>
+                                        )}
+                                    </div>
+                                </div>
+
+                                <div className="bg-white rounded-xl shadow-sm border p-6">
+                                    <h3 className="font-bold text-gray-800 mb-4 flex items-center gap-2">
+                                        <MapPin className="w-4 h-4 text-gray-500" />
+                                        Shipping Address
+                                    </h3>
+                                    <div className="space-y-1 text-sm">
+                                        <p className="font-medium text-gray-900 leading-relaxed">{order.address}</p>
+                                        {order.city && <p className="text-gray-600">{order.city}</p>}
+                                        <p className="mt-2 text-xs text-gray-600 bg-gray-100 inline-block px-2.5 py-1 rounded font-medium">
+                                            Area: {order.deliveryArea === "INSIDE_DHAKA" ? "Inside Dhaka (ঢাকা সিটি)" : order.deliveryArea === "OUTSIDE_DHAKA" ? "Outside Dhaka (ঢাকার বাইরে)" : (order.deliveryArea || "Not specified")}
+                                        </p>
+                                    </div>
                                 </div>
                             </div>
                         </div>
@@ -826,6 +981,126 @@ export default function OrderDetailsPage({ params }) {
                     </div>
                 </div>
             </div>
+
+            {/* Edit Customer Info Modal */}
+            {isEditCustomerModalOpen && (
+                <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-xs animate-in fade-in duration-200">
+                    <div className="bg-white rounded-xl shadow-2xl w-full max-w-lg overflow-hidden border border-gray-100">
+                        <div className="flex justify-between items-center px-6 py-4 border-b bg-gray-50">
+                            <div>
+                                <h3 className="font-bold text-gray-900 text-base">কাস্টমার তথ্য পরিবর্তন করুন</h3>
+                                <p className="text-xs text-gray-500 mt-0.5">অর্ডার #{order.orderNumber} এর কাস্টমার ও ডেলিভারি বিবরণ</p>
+                            </div>
+                            <button
+                                type="button"
+                                onClick={() => setIsEditCustomerModalOpen(false)}
+                                className="p-1.5 text-gray-400 hover:text-gray-700 hover:bg-gray-200 rounded-lg transition"
+                                disabled={editLoading}
+                            >
+                                <X className="w-4 h-4" />
+                            </button>
+                        </div>
+
+                        <form onSubmit={handleSaveCustomerInfo} className="p-6 space-y-4">
+                            <div>
+                                <label className="block text-xs font-bold text-gray-700 mb-1">
+                                    কাস্টমারের নাম <span className="text-red-500">*</span>
+                                </label>
+                                <input
+                                    type="text"
+                                    required
+                                    value={editForm.customerName}
+                                    onChange={(e) => setEditForm(prev => ({ ...prev, customerName: e.target.value }))}
+                                    className="w-full px-3 py-2 border rounded-lg text-sm focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-600 outline-none transition"
+                                    placeholder="গ্রাহকের সম্পূর্ণ নাম"
+                                />
+                            </div>
+
+                            <div>
+                                <label className="block text-xs font-bold text-gray-700 mb-1">
+                                    ফোন নম্বর <span className="text-red-500">*</span>
+                                </label>
+                                <input
+                                    type="text"
+                                    required
+                                    value={editForm.phone}
+                                    onChange={(e) => setEditForm(prev => ({ ...prev, phone: e.target.value }))}
+                                    className="w-full px-3 py-2 border rounded-lg text-sm font-mono focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-600 outline-none transition"
+                                    placeholder="017xxxxxxxx"
+                                />
+                            </div>
+
+                            <div>
+                                <label className="block text-xs font-bold text-gray-700 mb-1">
+                                    ডেলিভারি ঠিকানা (রোড, বাড়ি, এলাকা ইত্যাদি) <span className="text-red-500">*</span>
+                                </label>
+                                <textarea
+                                    required
+                                    rows={3}
+                                    value={editForm.address}
+                                    onChange={(e) => setEditForm(prev => ({ ...prev, address: e.target.value }))}
+                                    className="w-full px-3 py-2 border rounded-lg text-sm focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-600 outline-none transition resize-none"
+                                    placeholder="বাসা নং, রোড নং, এলাকা..."
+                                />
+                            </div>
+
+                            <div className="grid grid-cols-2 gap-3">
+                                <div>
+                                    <label className="block text-xs font-bold text-gray-700 mb-1">
+                                        শহর / জেলা
+                                    </label>
+                                    <input
+                                        type="text"
+                                        value={editForm.city}
+                                        onChange={(e) => setEditForm(prev => ({ ...prev, city: e.target.value }))}
+                                        className="w-full px-3 py-2 border rounded-lg text-sm focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-600 outline-none transition"
+                                        placeholder="Dhaka, Chattogram..."
+                                    />
+                                </div>
+                                <div>
+                                    <label className="block text-xs font-bold text-gray-700 mb-1">
+                                        ডেলিভারি এরিয়া
+                                    </label>
+                                    <select
+                                        value={editForm.deliveryArea}
+                                        onChange={(e) => setEditForm(prev => ({ ...prev, deliveryArea: e.target.value }))}
+                                        className="w-full px-3 py-2 border rounded-lg text-sm focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-600 outline-none transition bg-white"
+                                    >
+                                        <option value="INSIDE_DHAKA">ঢাকার ভিতরে (Inside Dhaka)</option>
+                                        <option value="OUTSIDE_DHAKA">ঢাকার বাইরে (Outside Dhaka)</option>
+                                    </select>
+                                </div>
+                            </div>
+
+                            <div className="flex justify-end gap-2.5 pt-4 border-t border-gray-100">
+                                <button
+                                    type="button"
+                                    onClick={() => setIsEditCustomerModalOpen(false)}
+                                    disabled={editLoading}
+                                    className="px-4 py-2 text-xs font-semibold text-gray-600 bg-gray-100 hover:bg-gray-200 rounded-lg transition"
+                                >
+                                    বাতিল
+                                </button>
+                                <button
+                                    type="submit"
+                                    disabled={editLoading}
+                                    className="inline-flex items-center gap-1.5 px-5 py-2 text-xs font-semibold text-white bg-indigo-600 hover:bg-indigo-700 rounded-lg transition shadow-xs disabled:opacity-50"
+                                >
+                                    {editLoading ? (
+                                        <>
+                                            <Loader2 className="w-3.5 h-3.5 animate-spin" /> সেভ হচ্ছে...
+                                        </>
+                                    ) : (
+                                        <>
+                                            <Save className="w-3.5 h-3.5" /> সংরক্ষণ করুন
+                                        </>
+                                    )}
+                                </button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            )}
         </AdminShell>
     );
 }

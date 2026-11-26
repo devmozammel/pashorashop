@@ -91,26 +91,56 @@ export async function PATCH(req, props) {
 
         const { id } = await params;
         const body = await req.json();
-        const { status, note, courierName, trackingNumber, adminNote } = body;
+        const { 
+            status, note, courierName, trackingNumber, adminNote,
+            customerName, phone, address, city, deliveryArea 
+        } = body;
+
+        // Validation if updating customer details
+        if (customerName !== undefined && !customerName.trim()) {
+            return NextResponse.json({ ok: false, message: "Customer name cannot be empty" }, { status: 400 });
+        }
+        if (phone !== undefined && !phone.trim()) {
+            return NextResponse.json({ ok: false, message: "Customer phone number cannot be empty" }, { status: 400 });
+        }
+        if (address !== undefined && !address.trim()) {
+            return NextResponse.json({ ok: false, message: "Customer address cannot be empty" }, { status: 400 });
+        }
+
+        const isCustomerInfoUpdated = (
+            customerName !== undefined ||
+            phone !== undefined ||
+            address !== undefined ||
+            city !== undefined ||
+            deliveryArea !== undefined
+        );
 
         // Start transaction: update order + add history + notify user + affiliate
         const order = await prisma.$transaction(async (tx) => {
+            const updateData = {};
+            if (status !== undefined) updateData.status = status;
+            if (courierName !== undefined) updateData.courierName = courierName;
+            if (trackingNumber !== undefined) updateData.trackingNumber = trackingNumber;
+            if (adminNote !== undefined) updateData.adminNote = adminNote;
+            if (customerName !== undefined) updateData.customerName = customerName.trim();
+            if (phone !== undefined) updateData.phone = phone.trim();
+            if (address !== undefined) updateData.address = address.trim();
+            if (city !== undefined) updateData.city = city.trim();
+            if (deliveryArea !== undefined) updateData.deliveryArea = deliveryArea;
+
             const updatedOrder = await tx.order.update({
                 where: { id },
-                data: { 
-                    status,
-                    ...(courierName !== undefined && { courierName }),
-                    ...(trackingNumber !== undefined && { trackingNumber }),
-                    ...(adminNote !== undefined && { adminNote }),
-                }
+                data: updateData
             });
 
-            if (note || status) {
+            if (note || status || isCustomerInfoUpdated) {
                 await tx.orderStatusHistory.create({
                     data: {
                         orderId: id,
-                        status: status || updatedOrder.status,
-                        note: note || `Status updated to ${status}`
+                        status: updatedOrder.status,
+                        note: note || (isCustomerInfoUpdated && !status 
+                            ? "Customer contact & shipping info updated by admin" 
+                            : `Status updated to ${updatedOrder.status}`)
                     }
                 });
             }
@@ -177,10 +207,17 @@ export async function PATCH(req, props) {
         const ip = req.headers.get("x-forwarded-for") || "127.0.0.1";
         await createAuditLog({
             adminId: admin.user?.id || admin.user?.email || admin.id,
-            action: "UPDATE_STATUS",
+            action: isCustomerInfoUpdated && !status ? "UPDATE_CUSTOMER_INFO" : "UPDATE_STATUS",
             entityType: "Order",
             entityId: id,
-            meta: { newStatus: status, note, orderNumber: order.orderNumber },
+            meta: { 
+                newStatus: status, 
+                note, 
+                orderNumber: order.orderNumber,
+                isCustomerInfoUpdated,
+                customerName: order.customerName,
+                phone: order.phone
+            },
             ip
         });
 

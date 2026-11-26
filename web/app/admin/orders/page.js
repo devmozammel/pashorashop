@@ -6,7 +6,7 @@ import {
     Search, Loader2, Eye, Truck, Package, CheckCircle, XCircle, Clock, 
     ChevronLeft, ChevronRight, Plus, RefreshCw, Wallet, ShieldAlert, 
     ShieldCheck, Star, ExternalLink, Send, AlertTriangle, Trash2,
-    Phone, MessageCircle
+    Phone, MessageCircle, Copy, Check
 } from "lucide-react";
 import Link from "next/link";
 import { toast } from "sonner";
@@ -104,6 +104,29 @@ function AdminOrdersContent() {
     const [selectedOrderIds, setSelectedOrderIds] = useState([]);
     const [isBulkDispatching, setIsBulkDispatching] = useState(false);
     const [isBulkDeleting, setIsBulkDeleting] = useState(false);
+    const [copiedOrderId, setCopiedOrderId] = useState(null);
+
+    const handleCopyRowCustomerDetails = async (order) => {
+        const textToCopy = `নাম: ${order.customerName || "N/A"}\nফোন: ${order.phone || "N/A"}\nঠিকানা: ${order.address || "N/A"}${order.city ? `, ${order.city}` : ""}\nঅর্ডার: #${order.orderNumber}\nমোট বিল: ৳${order.total || 0}`;
+        
+        try {
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+                await navigator.clipboard.writeText(textToCopy);
+            } else {
+                const textArea = document.createElement("textarea");
+                textArea.value = textToCopy;
+                document.body.appendChild(textArea);
+                textArea.select();
+                document.execCommand("copy");
+                document.body.removeChild(textArea);
+            }
+            setCopiedOrderId(order.id);
+            toast.success(`অর্ডার #${order.orderNumber} এর কাস্টমার তথ্য কপি হয়েছে!`);
+            setTimeout(() => setCopiedOrderId(null), 2000);
+        } catch {
+            toast.error("তথ্য কপি করা যায়নি");
+        }
+    };
 
     // Params
     const status = searchParams.get("status") || "ALL";
@@ -565,33 +588,56 @@ function AdminOrdersContent() {
                                                 </Link>
                                             </td>
 
-                                            {/* Customer Info & Trust Score + Quick Contact */}
+                                            {/* Customer Info & Trust Score + Quick Contact & Copy */}
                                             <td className="px-5 py-3">
                                                 <div className="font-semibold text-slate-900">{order.customerName}</div>
                                                 
-                                                {/* Phone & 1-Click WhatsApp / Call */}
-                                                <div className="flex items-center gap-2 mt-0.5 mb-1.5">
-                                                    <span className="text-[11px] text-slate-500 font-mono">{order.phone}</span>
-                                                    {cleanPhone && (
-                                                        <div className="flex items-center gap-1">
-                                                            <a
-                                                                href={`https://wa.me/${cleanPhone}?text=${encodeURIComponent(`হ্যালো ${order.customerName || ''}, Pashora Shop থেকে আপনার অর্ডার #${order.orderNumber} এর কনফার্মেশনের জন্য যোগাযোগ করছি।`)}`}
-                                                                target="_blank"
-                                                                rel="noopener noreferrer"
-                                                                className="text-emerald-600 hover:text-emerald-800 p-0.5 rounded hover:bg-emerald-50"
-                                                                title="WhatsApp-এ মেসেজ দিন"
-                                                            >
-                                                                <MessageCircle className="w-3.5 h-3.5" />
-                                                            </a>
-                                                            <a
-                                                                href={`tel:${order.phone}`}
-                                                                className="text-blue-600 hover:text-blue-800 p-0.5 rounded hover:bg-blue-50"
-                                                                title="সরাসরি কল দিন"
-                                                            >
-                                                                <Phone className="w-3.5 h-3.5" />
-                                                            </a>
-                                                        </div>
-                                                    )}
+                                                {/* Phone & 1-Click WhatsApp / Call / Copy */}
+                                                <div className="flex items-center gap-2 mt-0.5 mb-1.5 flex-wrap">
+                                                    <a 
+                                                        href={`tel:${order.phone}`}
+                                                        className="text-[11px] text-slate-600 hover:text-blue-600 hover:underline font-mono inline-flex items-center gap-0.5"
+                                                        title="সরাসরি কল দিন (Click to Call)"
+                                                    >
+                                                        {order.phone}
+                                                    </a>
+                                                    <div className="flex items-center gap-1">
+                                                        {cleanPhone && (
+                                                            <>
+                                                                <a
+                                                                    href={`https://wa.me/${cleanPhone}?text=${encodeURIComponent(`হ্যালো ${order.customerName || ''}, Pashora Shop থেকে আপনার অর্ডার #${order.orderNumber} এর কনফার্মেশনের জন্য যোগাযোগ করছি।`)}`}
+                                                                    target="_blank"
+                                                                    rel="noopener noreferrer"
+                                                                    className="text-emerald-600 hover:text-emerald-800 p-1 rounded hover:bg-emerald-50 transition"
+                                                                    title="WhatsApp-এ মেসেজ দিন"
+                                                                >
+                                                                    <MessageCircle className="w-3.5 h-3.5" />
+                                                                </a>
+                                                                <a
+                                                                    href={`tel:${order.phone}`}
+                                                                    className="text-blue-600 hover:text-blue-800 p-1 rounded hover:bg-blue-50 transition"
+                                                                    title="সরাসরি কল দিন"
+                                                                >
+                                                                    <Phone className="w-3.5 h-3.5" />
+                                                                </a>
+                                                            </>
+                                                        )}
+                                                        <button
+                                                            type="button"
+                                                            onClick={(e) => {
+                                                                e.stopPropagation();
+                                                                handleCopyRowCustomerDetails(order);
+                                                            }}
+                                                            className="text-slate-400 hover:text-slate-800 p-1 rounded hover:bg-slate-100 transition"
+                                                            title="কাস্টমার তথ্য কপি করুন (নাম, ফোন, ঠিকানা)"
+                                                        >
+                                                            {copiedOrderId === order.id ? (
+                                                                <Check className="w-3.5 h-3.5 text-emerald-600" />
+                                                            ) : (
+                                                                <Copy className="w-3.5 h-3.5" />
+                                                            )}
+                                                        </button>
+                                                    </div>
                                                 </div>
 
                                                 <CustomerTrustBadge score={order.customerScore} isAbnormal={order.isAbnormal} />

@@ -58,6 +58,7 @@ export async function GET(req) {
                     courierName: true,
                     trackingNumber: true,
                     city: true,
+                    address: true,
                     deliveryArea: true,
                     isAbnormal: true,
                     _count: {
