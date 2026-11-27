@@ -8,6 +8,7 @@ import LandingPageClient from "./LandingPageClient";
 import LandingPageGallery from "./LandingPageGallery";
 import WhatsAppOrderForm from "./LandingPageWhatsApp";
 import LandingPageTracker from "./LandingPageTracker";
+import MultiProductLandingClient from "../top-deals/MultiProductLandingClient";
 import { 
     RotateCcw, 
     Banknote, 
@@ -154,6 +155,28 @@ export default async function LandingPage({ params }) {
         fi.forEach((i) => { fm[i.productId] = i.salePrice; });
         allProducts.forEach((p) => { if (fm[p.id]) { p.salePrice = fm[p.id]; p.discountPrice = fm[p.id]; } });
     } catch { }
+
+    if (allProducts.length > 1) {
+        let settings = {
+            shipping_fee_inside: "70",
+            shipping_fee_outside: "130"
+        };
+        try {
+            const settingsList = await prisma.siteSetting.findMany({ where: { isPublic: true } });
+            const mapped = settingsList.reduce((acc, item) => { acc[item.key] = item.value; return acc; }, {});
+            if (mapped.shipping_fee_inside) settings.shipping_fee_inside = mapped.shipping_fee_inside;
+            if (mapped.shipping_fee_outside) settings.shipping_fee_outside = mapped.shipping_fee_outside;
+        } catch {}
+
+        return (
+            <MultiProductLandingClient
+                products={allProducts}
+                settings={settings}
+                siteName={siteName}
+                waNumber={waNumber}
+            />
+        );
+    }
 
     const heroImg = page.heroImageUrl || primaryProduct?.productImages?.[0]?.url || (Array.isArray(primaryProduct?.images) ? primaryProduct.images[0] : null);
     const productImages = primaryProduct?.productImages?.length > 0
