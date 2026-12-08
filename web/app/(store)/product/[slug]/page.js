@@ -11,6 +11,19 @@ import { getSiteUrl } from "@/lib/siteUrl";
 
 export const revalidate = 60; // Cache product page on Edge CDN for 60 seconds
 
+function stripHtml(html) {
+    if (!html) return "";
+    return String(html)
+        .replace(/<[^>]*>/g, " ")
+        .replace(/&nbsp;/gi, " ")
+        .replace(/&amp;/gi, "&")
+        .replace(/&lt;/gi, "<")
+        .replace(/&gt;/gi, ">")
+        .replace(/&quot;/gi, '"')
+        .replace(/\s+/g, " ")
+        .trim();
+}
+
 // 1. Dynamic Metadata for SEO
 export async function generateMetadata(props) {
     const params = await props.params;
@@ -42,7 +55,8 @@ export async function generateMetadata(props) {
 
     const effectivePrice = product.salePrice || product.discountPrice || product.price || 0;
     const title = product.metaTitle || `${product.name} | Pashora Shop`;
-    const description = product.metaDescription || product.shortDesc || product.description?.substring(0, 160) || `Buy ${product.name} at Pashora Shop`;
+    const cleanTextDesc = stripHtml(product.shortDesc || product.description);
+    const description = product.metaDescription || (cleanTextDesc ? cleanTextDesc.slice(0, 160) : `Buy ${product.name} at Pashora Shop`);
     const imagesList = product.productImages?.length > 0 
         ? product.productImages.map(img => img.url) 
         : (typeof product.images === 'string' ? JSON.parse(product.images) : product.images) || ["/logo.png"];
@@ -165,12 +179,13 @@ export default async function ProductPage(props) {
     const siteUrl = getSiteUrl();
 
     // JSON-LD Structured Data for Google
+    const cleanSchemaDesc = stripHtml(product.metaDescription || product.shortDesc || product.description);
     const jsonLd = {
         "@context": "https://schema.org",
         "@type": "Product",
         "name": product.name,
         "image": product.displayImages,
-        "description": product.shortDesc || product.name,
+        "description": cleanSchemaDesc ? cleanSchemaDesc.slice(0, 300) : product.name,
         "sku": product.sku || product.id,
         "brand": {
             "@type": "Brand",
