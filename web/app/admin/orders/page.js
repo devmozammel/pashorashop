@@ -11,6 +11,7 @@ import {
 import Link from "next/link";
 import { toast } from "sonner";
 import { useSearchParams, useRouter, usePathname } from "next/navigation";
+import { buildTrackingMessage, getTrackingWhatsAppUrl } from "@/lib/tracking-message";
 
 const statusColors = {
     PENDING: "bg-amber-50 text-amber-700 border-amber-200",
@@ -681,7 +682,34 @@ function AdminOrdersContent() {
                                                                 <RefreshCw className={`w-3.5 h-3.5 ${isLoadingRow === 'syncing' ? 'animate-spin text-emerald-600' : ''}`} />
                                                             </button>
                                                         </div>
-                                                        <p className="text-[10px] text-slate-400">Steadfast Courier</p>
+                                                        <div className="flex items-center gap-1.5 pt-0.5">
+                                                            {cleanPhone && (
+                                                                <a
+                                                                    href={getTrackingWhatsAppUrl(order)}
+                                                                    target="_blank"
+                                                                    rel="noopener noreferrer"
+                                                                    onClick={() => {
+                                                                        fetch(`/api/admin/orders/${order.id}/tracking-notify`, { method: "POST" }).catch(() => {});
+                                                                    }}
+                                                                    className="inline-flex items-center gap-1 bg-emerald-600 hover:bg-emerald-700 text-white px-2 py-1 rounded text-[10px] font-bold transition shadow-2xs"
+                                                                    title="কাস্টমারকে সরাসরি Steadfast ট্র্যাকিং লিংক WhatsApp-এ পাঠান"
+                                                                >
+                                                                    <MessageCircle className="w-3 h-3" />
+                                                                    <span>ট্র্যাকিং পাঠান</span>
+                                                                </a>
+                                                            )}
+                                                            <button
+                                                                type="button"
+                                                                onClick={() => {
+                                                                    navigator.clipboard.writeText(buildTrackingMessage(order));
+                                                                    toast.success("Steadfast ট্র্যাকিং মেসেজ কপি হয়েছে!");
+                                                                }}
+                                                                className="inline-flex items-center gap-1 bg-slate-100 hover:bg-slate-200 text-slate-700 px-1.5 py-1 rounded text-[10px] font-semibold transition"
+                                                                title="ট্র্যাকিং মেসেজ কপি করুন"
+                                                            >
+                                                                <Copy className="w-3 h-3" />
+                                                            </button>
+                                                        </div>
                                                     </div>
                                                 ) : (
                                                     order.status !== "CANCELLED" && (

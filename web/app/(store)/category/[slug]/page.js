@@ -23,6 +23,10 @@ export async function generateMetadata(props) {
     const title = `${category.name} কালেকশন | Best Price in BD | Pashora Shop`;
     const description = `বাংলাদেশে সেরা দামে অরিজিনাল ${category.name} কালেকশন কিনুন। ক্যাশ অন ডেলিভারি ও দ্রুত হোম ডেলিভারি সুবিধা Pashora Shop-এ।`;
     const canonical = `${siteUrl}/category/${slug}`;
+    const rawCatImg = category.image ? (category.image.includes("res.cloudinary.com") ? category.image.replace(/\.webp($|\?)/i, ".jpg$1") : category.image) : null;
+    const ogImg = rawCatImg
+        ? (rawCatImg.startsWith("http") ? rawCatImg : `${siteUrl}${rawCatImg.startsWith("/") ? "" : "/"}${rawCatImg}`)
+        : `${siteUrl}/logo.png`;
 
     return {
         title,
@@ -33,7 +37,7 @@ export async function generateMetadata(props) {
             description,
             url: canonical,
             siteName: "Pashora Shop",
-            images: [{ url: `${siteUrl}/logo.png`, width: 1200, height: 630, alt: `${category.name} - Pashora Shop` }],
+            images: [{ url: ogImg, width: 1200, height: 630, alt: `${category.name} - Pashora Shop` }],
             locale: "bn_BD",
             type: "website",
         },
@@ -41,7 +45,7 @@ export async function generateMetadata(props) {
             card: "summary_large_image",
             title,
             description,
-            images: [`${siteUrl}/logo.png`],
+            images: [ogImg],
         }
     };
 }

@@ -12,6 +12,17 @@
  * @param {Object} product - Product object (may have .productImages and .images)
  * @returns {string[]} Array of valid image URL strings
  */
+/**
+ * Injects Cloudinary automatic format & quality (f_auto,q_auto) if not already present.
+ */
+export function optimizeCloudinaryUrl(url) {
+    if (typeof url !== "string") return url;
+    const trimmed = url.trim();
+    if (!trimmed.includes("res.cloudinary.com") || !trimmed.includes("/upload/")) return trimmed;
+    if (trimmed.includes("/upload/f_auto") || trimmed.includes("/upload/q_auto")) return trimmed;
+    return trimmed.replace("/upload/", "/upload/f_auto,q_auto/");
+}
+
 export function getProductDisplayImages(product) {
     if (!product) return [];
 
@@ -22,7 +33,7 @@ export function getProductDisplayImages(product) {
         const filtered = product.productImages
             .map(img => img.url)
             .filter(isValidUrl)
-            .map(url => url.trim());
+            .map(optimizeCloudinaryUrl);
         if (filtered.length > 0) return filtered;
     }
 
@@ -30,7 +41,7 @@ export function getProductDisplayImages(product) {
     if (product.images && Array.isArray(product.images) && product.images.length > 0) {
         const filtered = product.images
             .filter(isValidUrl)
-            .map(url => url.trim());
+            .map(optimizeCloudinaryUrl);
         if (filtered.length > 0) return filtered;
     }
 

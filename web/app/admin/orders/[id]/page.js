@@ -12,6 +12,7 @@ import Link from "next/link";
 import { toast } from "sonner";
 import { useRouter } from "next/navigation";
 import { formatPrice } from "@/lib/utils";
+import { buildTrackingMessage, getTrackingWhatsAppUrl } from "@/lib/tracking-message";
 
 const statusOptions = [
     "PENDING", "CONFIRMED", "PACKED", "SHIPPED", "DELIVERED", "CANCELLED"
@@ -379,6 +380,61 @@ export default function OrderDetailsPage({ params }) {
                         )}
                     </button>
                 </div>
+
+                {/* Shipped / Steadfast Dispatch Alert Banner with 1-Click WhatsApp Tracking Link */}
+                {Boolean(order.trackingNumber || order.status === "SHIPPED") && (
+                    <div className="mb-6 p-4 rounded-xl bg-gradient-to-r from-emerald-50 via-teal-50 to-blue-50 border-2 border-emerald-300 shadow-xs flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+                        <div className="flex items-center gap-3">
+                            <div className="w-10 h-10 rounded-xl bg-emerald-600 text-white flex items-center justify-center shrink-0 shadow-sm">
+                                <Truck className="w-5 h-5" />
+                            </div>
+                            <div>
+                                <h4 className="font-extrabold text-sm text-slate-900 flex items-center gap-2">
+                                    <span>অর্ডারটি কুরিয়ারে পাঠানো হয়েছে (Shipped)</span>
+                                    {order.trackingNumber && (
+                                        <span className="font-mono text-xs bg-white text-emerald-800 px-2 py-0.5 rounded border border-emerald-300 font-bold">
+                                            {order.trackingNumber}
+                                        </span>
+                                    )}
+                                </h4>
+                                <p className="text-xs text-slate-600 mt-0.5">
+                                    কাস্টমারকে সরাসরি Steadfast ট্র্যাকিং লিংকসহ WhatsApp মেসেজ পাঠাতে ডানের বাটনে ক্লিক করুন।
+                                </p>
+                            </div>
+                        </div>
+
+                        <div className="flex items-center gap-2 w-full sm:w-auto">
+                            <a
+                                href={getTrackingWhatsAppUrl(order)}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                onClick={async () => {
+                                    try {
+                                        await fetch(`/api/admin/orders/${id}/tracking-notify`, { method: "POST" });
+                                        fetchOrder();
+                                    } catch (_) {}
+                                }}
+                                className="flex-1 sm:flex-none inline-flex items-center justify-center gap-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs px-4 py-2.5 rounded-lg font-bold shadow-sm transition hover:scale-105 active:scale-95"
+                                title="কাস্টমারকে Steadfast ট্র্যাকিং লিংক WhatsApp-এ পাঠান"
+                            >
+                                <MessageCircle className="w-4 h-4 fill-white" />
+                                <span>Steadfast ট্র্যাকিং লিংক পাঠান</span>
+                            </a>
+                            <button
+                                type="button"
+                                onClick={() => {
+                                    const msg = buildTrackingMessage(order);
+                                    navigator.clipboard.writeText(msg);
+                                    toast.success("Steadfast ট্র্যাকিং মেসেজ কপি হয়েছে!");
+                                }}
+                                className="px-3 py-2.5 bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 rounded-lg text-xs font-semibold shadow-2xs transition"
+                                title="ট্র্যাকিং মেসেজ কপি করুন"
+                            >
+                                <Copy className="w-3.5 h-3.5" />
+                            </button>
+                        </div>
+                    </div>
+                )}
 
                 <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
                     {/* Left & Center: Details */}
@@ -892,6 +948,49 @@ export default function OrderDetailsPage({ params }) {
                                         >
                                             <RefreshCw className={`w-3.5 h-3.5 ${syncLoading ? "animate-spin" : ""}`} />
                                         </button>
+                                    </div>
+
+                                    {/* Direct 1-Click Send Steadfast Tracking Link to Customer */}
+                                    <div className="pt-3 border-t border-blue-100 space-y-2">
+                                        <div className="flex items-center justify-between text-xs text-slate-600">
+                                            <span className="font-bold text-gray-800">কাস্টমারকে ট্র্যাকিং পাঠানো:</span>
+                                            <span className="text-[10px] text-emerald-700 font-bold bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200">
+                                                Steadfast লিঙ্ক প্রস্তুত
+                                            </span>
+                                        </div>
+
+                                        <div className="flex gap-2">
+                                            <a
+                                                href={getTrackingWhatsAppUrl(order)}
+                                                target="_blank"
+                                                rel="noopener noreferrer"
+                                                onClick={async () => {
+                                                    try {
+                                                        await fetch(`/api/admin/orders/${id}/tracking-notify`, { method: "POST" });
+                                                        fetchOrder();
+                                                    } catch (_) {}
+                                                }}
+                                                className="flex-1 flex items-center justify-center gap-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs py-2.5 rounded-lg font-bold transition shadow-sm hover:scale-[1.01] active:scale-[0.99]"
+                                                title="কাস্টমারকে WhatsApp-এ সরাসরি Steadfast ট্র্যাকিং লিংক পাঠান"
+                                            >
+                                                <MessageCircle className="w-4 h-4 fill-white" />
+                                                <span>কাস্টমারকে ট্র্যাকিং লিংক পাঠান (WhatsApp)</span>
+                                            </a>
+
+                                            <button
+                                                type="button"
+                                                onClick={() => {
+                                                    const msg = buildTrackingMessage(order);
+                                                    navigator.clipboard.writeText(msg);
+                                                    toast.success("Steadfast ট্র্যাকিং মেসেজ ক্লিপবোর্ডে কপি হয়েছে!");
+                                                }}
+                                                className="px-3 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition"
+                                                title="ট্র্যাকিং মেসেজ কপি করুন"
+                                            >
+                                                <Copy className="w-3.5 h-3.5" />
+                                                <span className="hidden sm:inline">কপি</span>
+                                            </button>
+                                        </div>
                                     </div>
                                 </div>
                             ) : (

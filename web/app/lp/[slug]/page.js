@@ -33,12 +33,46 @@ export async function generateMetadata({ params }) {
         const siteUrl = getSiteUrl();
         let { slug } = await params;
         if (slug) slug = slug.replace(/\.+$/, "");
-        let page = await prisma.landingPage.findUnique({ where: { slug } });
+
+        const toOgImage = (imgUrl) => {
+            if (!imgUrl) return `${siteUrl}/logo.png`;
+            const clean = imgUrl.includes("res.cloudinary.com") ? imgUrl.replace(/\.webp($|\?)/i, ".jpg$1") : imgUrl;
+            return clean.startsWith("http") ? clean : `${siteUrl}${clean.startsWith("/") ? "" : "/"}${clean}`;
+        };
+
+        let page = await prisma.landingPage.findUnique({
+            where: { slug },
+            include: {
+                products: {
+                    orderBy: { sortOrder: "asc" },
+                    take: 1,
+                    include: {
+                        product: {
+                            select: {
+                                images: true,
+                                productImages: { orderBy: { sortOrder: "asc" }, take: 1 }
+                            }
+                        }
+                    }
+                }
+            }
+        });
+
         if (!page) {
-            const p = await prisma.product.findUnique({ where: { slug }, select: { name: true, shortDesc: true } });
+            const p = await prisma.product.findUnique({
+                where: { slug },
+                select: {
+                    name: true,
+                    shortDesc: true,
+                    images: true,
+                    productImages: { orderBy: { sortOrder: "asc" }, take: 1 }
+                }
+            });
             if (p) {
                 const title = `${p.name} | সেরা অফার | Pashora Shop`;
                 const desc = p.shortDesc || "১০০% অরিজিনাল ও অথেন্টিক প্রোডাক্টের নিশ্চয়তা। ক্যাশ অন ডেলিভারি ও দ্রুত হোম ডেলিভারি।";
+                const rawImg = p.productImages?.[0]?.url || (Array.isArray(p.images) ? p.images[0] : null);
+                const ogImg = toOgImage(rawImg);
                 return {
                     title,
                     description: desc,
@@ -48,9 +82,15 @@ export async function generateMetadata({ params }) {
                         description: desc,
                         url: `${siteUrl}/lp/${slug}`,
                         siteName: "Pashora Shop",
-                        images: [{ url: `${siteUrl}/logo.png`, width: 1200, height: 630, alt: title }],
+                        images: [{ url: ogImg, width: 1200, height: 630, alt: title }],
                         locale: "bn_BD",
                         type: "website"
+                    },
+                    twitter: {
+                        card: "summary_large_image",
+                        title,
+                        description: desc,
+                        images: [ogImg]
                     }
                 };
             }
@@ -58,6 +98,9 @@ export async function generateMetadata({ params }) {
         if (!page) return { title: "Special Offer | Pashora Shop" };
         const title = `${page.heroTitle || page.title} | সেরা অফার | Pashora Shop`;
         const desc = page.heroDescription || "পাশোরা শপের এক্সক্লুসিভ অফারে প্রিমিয়াম পণ্য কিনুন। সারাদেশে ক্যাশ অন ডেলিভারি।";
+        const firstProd = page.products?.[0]?.product;
+        const rawImg = page.heroImageUrl || firstProd?.productImages?.[0]?.url || (Array.isArray(firstProd?.images) ? firstProd.images[0] : null);
+        const ogImg = toOgImage(rawImg);
         return {
             title,
             description: desc,
@@ -67,9 +110,15 @@ export async function generateMetadata({ params }) {
                 description: desc,
                 url: `${siteUrl}/lp/${slug}`,
                 siteName: "Pashora Shop",
-                images: [{ url: `${siteUrl}/logo.png`, width: 1200, height: 630, alt: title }],
+                images: [{ url: ogImg, width: 1200, height: 630, alt: title }],
                 locale: "bn_BD",
                 type: "website"
+            },
+            twitter: {
+                card: "summary_large_image",
+                title,
+                description: desc,
+                images: [ogImg]
             }
         };
     } catch {
