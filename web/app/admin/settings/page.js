@@ -11,6 +11,7 @@ export default function SettingsPage() {
         siteName: "", currencySymbol: "", supportEmail: "", whatsapp: "", address: "",
         deliveryFeeInside: 70, deliveryFeeOutside: 130,
         facebookPixelId: "", facebookConversionToken: "",
+        tiktokPixelId: "", tiktokAccessToken: "",
         maintenanceMode: false,
     });
     const [isLoading, setIsLoading] = useState(true);
@@ -95,6 +96,8 @@ export default function SettingsPage() {
                             <h3 className="font-bold text-gray-900 border-b pb-2">Marketing & Analytics</h3>
                             <Input label="Facebook Pixel ID" value={settings.facebookPixelId || ''} onChange={e => setSettings({ ...settings, facebookPixelId: e.target.value })} />
                             <Input label="Conversion API Token" value={settings.facebookConversionToken || ''} onChange={e => setSettings({ ...settings, facebookConversionToken: e.target.value })} />
+                            <Input label="TikTok Pixel ID" placeholder="e.g. DBJ2U7JC77U0QLCJRMN0" value={settings.tiktokPixelId || ''} onChange={e => setSettings({ ...settings, tiktokPixelId: e.target.value })} />
+                            <Input label="TikTok Events API Token (Server-Side)" placeholder="TikTok Events API Access Token" value={settings.tiktokAccessToken || ''} onChange={e => setSettings({ ...settings, tiktokAccessToken: e.target.value })} />
                         </div>
 
                         {/* Maintenance Mode */}

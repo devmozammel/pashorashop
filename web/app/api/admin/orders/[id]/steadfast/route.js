@@ -3,6 +3,8 @@ import { prisma } from "@/lib/prisma";
 import { requireAdmin, unauthorizedResponse } from "@/lib/require-admin";
 import { createAuditLog } from "@/lib/audit";
 import { createSteadfastOrder } from "@/lib/steadfast";
+import { buildTrackingMessage, formatCleanPhone } from "@/lib/tracking-message";
+import { sendChannelReply } from "@/lib/meta-api";
 
 export const dynamic = "force-dynamic";
 
@@ -82,12 +84,40 @@ export async function POST(req, props) {
             ip
         });
 
+        // Auto-send Steadfast tracking link via WhatsApp Cloud API (if configured)
+        let whatsappSent = false;
+        try {
+            const cleanPhone = formatCleanPhone(updatedOrder.phone);
+            if (cleanPhone) {
+                const waResult = await sendChannelReply({
+                    channel: "WHATSAPP",
+                    externalUserId: cleanPhone,
+                    text: buildTrackingMessage(updatedOrder),
+                });
+                if (waResult?.ok && !waResult?.simulated) {
+                    whatsappSent = true;
+                    await prisma.orderStatusHistory.create({
+                        data: {
+                            orderId: id,
+                            status: "SHIPPED",
+                            note: `WhatsApp Cloud API-এর মাধ্যমে কাস্টমারকে অটোমেটিক Steadfast ট্র্যাকিং লিংক পাঠানো হয়েছে (${trackingCode})`
+                        }
+                    });
+                }
+            }
+        } catch (waErr) {
+            console.error("[Steadfast Dispatch] Auto WhatsApp notify error:", waErr?.message);
+        }
+
         return NextResponse.json({
             ok: true,
             data: updatedOrder,
             trackingCode,
             consignmentId,
-            message: `Order dispatched successfully with Steadfast Courier! Tracking: ${trackingCode}`
+            whatsappSent,
+            message: whatsappSent
+                ? `Steadfast-এ বুকিং সম্পন্ন ও কাস্টমারকে WhatsApp-এ ট্র্যাকিং লিংক পাঠানো হয়েছে! Tracking: ${trackingCode}`
+                : `Order dispatched successfully with Steadfast Courier! Tracking: ${trackingCode}`
         });
 
     } catch (error) {

@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireAdmin, unauthorizedResponse } from "@/lib/require-admin";
-import { buildTrackingMessage, getTrackingWhatsAppUrl } from "@/lib/tracking-message";
+import { buildTrackingMessage, formatCleanPhone, getTrackingWhatsAppUrl } from "@/lib/tracking-message";
+import { sendChannelReply } from "@/lib/meta-api";
 
 export const dynamic = "force-dynamic";
 
@@ -38,12 +39,29 @@ export async function POST(req, props) {
         const trackingMsg = buildTrackingMessage(order);
         const whatsappUrl = getTrackingWhatsAppUrl(order);
 
+        let sentViaApi = false;
+        try {
+            const cleanPhone = formatCleanPhone(order.phone);
+            if (cleanPhone) {
+                const waResult = await sendChannelReply({
+                    channel: "WHATSAPP",
+                    externalUserId: cleanPhone,
+                    text: trackingMsg,
+                });
+                if (waResult?.ok && !waResult?.simulated) {
+                    sentViaApi = true;
+                }
+            }
+        } catch (_) {}
+
         // Record event in timeline history
         await prisma.orderStatusHistory.create({
             data: {
                 orderId: id,
                 status: order.status || "SHIPPED",
-                note: `কাস্টমারকে Steadfast ট্র্যাকিং লিংক পাঠানো হয়েছে${trackingCode ? ` (Tracking: ${trackingCode})` : ""}`
+                note: sentViaApi
+                    ? `WhatsApp Cloud API দিয়ে কাস্টমারকে Steadfast ট্র্যাকিং লিংক পাঠানো হয়েছে${trackingCode ? ` (Tracking: ${trackingCode})` : ""}`
+                    : `কাস্টমারকে Steadfast ট্র্যাকিং লিংক পাঠানো হয়েছে${trackingCode ? ` (Tracking: ${trackingCode})` : ""}`
             }
         });
 
@@ -62,7 +80,10 @@ export async function POST(req, props) {
 
         return NextResponse.json({
             ok: true,
-            message: "ট্র্যাকিং লিংক কাস্টমারকে পাঠানোর রেকর্ড যুক্ত হয়েছে",
+            sentViaApi,
+            message: sentViaApi
+                ? "WhatsApp Cloud API দিয়ে কাস্টমারকে সরাসরি ট্র্যাকিং লিংক পাঠানো হয়েছে!"
+                : "ট্র্যাকিং লিংক কাস্টমারকে পাঠানোর রেকর্ড যুক্ত হয়েছে",
             trackingCode,
             trackingUrl,
             messageText: trackingMsg,

@@ -490,6 +490,80 @@ export async function POST(req) {
 
         triggerCAPI().catch(() => {});
 
+        // ── TikTok Events API (Server-Side CompletePayment)
+        const triggerTikTokEventsAPI = async () => {
+            try {
+                const setting = await prisma.siteSetting.findUnique({
+                    where: { key: "store_settings" }
+                });
+                const storeSettings = setting?.value ? JSON.parse(setting.value) : {};
+                const ttPixelId = storeSettings.tiktokPixelId || process.env.NEXT_PUBLIC_TIKTOK_PIXEL_ID || "DBJ2U7JC77U0QLCJRMN0";
+                const ttToken = storeSettings.tiktokAccessToken || process.env.TIKTOK_EVENTS_API_TOKEN;
+
+                if (!ttPixelId || !ttToken) return;
+
+                const crypto = await import("crypto");
+                const sha256 = (text) => {
+                    if (!text) return "";
+                    return crypto.createHash("sha256").update(String(text).trim().toLowerCase()).digest("hex");
+                };
+
+                const cleanPhone = customer.phone.replace(/\D/g, "");
+                let formattedPhone = cleanPhone;
+                if (cleanPhone.startsWith("0")) {
+                    formattedPhone = "+88" + cleanPhone;
+                } else if (cleanPhone.startsWith("880")) {
+                    formattedPhone = "+" + cleanPhone;
+                } else if (cleanPhone.startsWith("1") && cleanPhone.length === 10) {
+                    formattedPhone = "+880" + cleanPhone;
+                }
+
+                const ttPayload = {
+                    event_source: "web",
+                    event_source_id: ttPixelId,
+                    data: [
+                        {
+                            event: "CompletePayment",
+                            event_time: Math.floor(Date.now() / 1000),
+                            event_id: order.orderNumber,
+                            user: {
+                                ip,
+                                user_agent: req.headers.get("user-agent") || "",
+                                phone: sha256(formattedPhone)
+                            },
+                            properties: {
+                                value: Number(order.total),
+                                currency: "BDT",
+                                content_type: "product",
+                                contents: (fullOrder?.items || []).map(item => ({
+                                    content_id: item.productId,
+                                    content_name: item.name,
+                                    quantity: item.quantity,
+                                    price: item.unitPrice
+                                }))
+                            },
+                            page: {
+                                url: req.headers.get("referer") || "https://www.pashorashop.com/checkout"
+                            }
+                        }
+                    ]
+                };
+
+                await fetch("https://business-api.tiktok.com/open_api/v1.3/event/track/", {
+                    method: "POST",
+                    headers: {
+                        "Content-Type": "application/json",
+                        "Access-Token": ttToken
+                    },
+                    body: JSON.stringify(ttPayload)
+                });
+            } catch (err) {
+                console.error("TikTok Events API error:", err);
+            }
+        };
+
+        triggerTikTokEventsAPI().catch(() => {});
+
         return NextResponse.json({
             success: true,
             orderId: order.id,

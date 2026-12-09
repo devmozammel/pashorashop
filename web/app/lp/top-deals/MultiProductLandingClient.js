@@ -271,12 +271,22 @@ export default function MultiProductLandingClient({
                 // Fire Tracking
                 try {
                     import("@/lib/ttpixel").then((tt) => {
-                        tt.event("CompleteRegistration", {
+                        const ttPayload = {
                             content_id: orderNum,
                             value: grandTotal,
-                            currency: "BDT"
-                        });
-                        tt.event("PlaceAnOrder", {
+                            currency: "BDT",
+                            content_type: "product",
+                            contents: selectedItems.map((item) => ({
+                                content_id: item.id,
+                                content_type: "product",
+                                content_name: item.name,
+                                quantity: item.qty,
+                                price: item.effectivePrice
+                            }))
+                        };
+                        tt.event("CompletePayment", ttPayload);
+                        tt.event("PlaceAnOrder", ttPayload);
+                        tt.event("CompleteRegistration", {
                             content_id: orderNum,
                             value: grandTotal,
                             currency: "BDT"
