@@ -68,7 +68,9 @@ export async function POST(request) {
             total: order.total,
             history: order.history,
             customerName: order.customerName,
-            address: order.address
+            address: order.address,
+            trackingNumber: order.trackingNumber || null,
+            courierName: order.courierName || null
         });
 
     } catch (error) {

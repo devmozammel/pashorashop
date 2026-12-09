@@ -1,13 +1,14 @@
 "use client";
 
 import { useState } from "react";
-import { Search, Package, Truck, CheckCircle2, AlertCircle, Clock, MapPin, Calendar, Smartphone } from "lucide-react";
+import { Search, Package, Truck, CheckCircle2, AlertCircle, Clock, MapPin, Calendar, Smartphone, ExternalLink, ShieldCheck } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { Button } from "@/components/ui/Button";
 import { cn } from "@/lib/utils";
 
 const ORDER_STATUS_STEPS = [
-    { status: "PENDING", label: "Confirmed", icon: Clock, desc: "Order received and pending verification" },
+    { status: "PENDING", label: "Order Placed", icon: Clock, desc: "Order received and pending verification" },
+    { status: "CONFIRMED", label: "Confirmed", icon: ShieldCheck, desc: "Order verified and confirmed by our team" },
     { status: "PACKED", label: "Packed", icon: Package, desc: "Order is being packed and prepared" },
     { status: "SHIPPED", label: "Shipped", icon: Truck, desc: "Parcel has been handed to courier" },
     { status: "DELIVERED", label: "Delivered", icon: CheckCircle2, desc: "Order has been safely delivered" },
@@ -141,6 +142,33 @@ export default function TrackClient() {
                                         <p className="font-black text-lg text-gray-900">{order.orderNumber}</p>
                                     </div>
                                 </div>
+
+                                {/* Live Steadfast Courier Tracking Box */}
+                                {order.trackingNumber && (
+                                    <div className="mb-8 p-4 sm:p-5 rounded-2xl bg-emerald-50/80 border border-emerald-200 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                                        <div className="space-y-1">
+                                            <div className="flex items-center gap-2 text-xs font-bold text-emerald-800 uppercase tracking-wider">
+                                                <Truck className="w-4 h-4 text-emerald-600" />
+                                                <span>{order.courierName || "Steadfast Courier"} লাইভ ট্র্যাকিং</span>
+                                            </div>
+                                            <p className="text-xs text-emerald-900/80">
+                                                ট্র্যাকিং কোড:{" "}
+                                                <span className="font-mono font-bold bg-white px-2 py-0.5 rounded border border-emerald-200 text-emerald-900">
+                                                    {order.trackingNumber}
+                                                </span>
+                                            </p>
+                                        </div>
+                                        <a
+                                            href={`https://steadfast.com.bd/t/${order.trackingNumber}`}
+                                            target="_blank"
+                                            rel="noopener noreferrer"
+                                            className="inline-flex items-center justify-center gap-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold px-5 py-3 rounded-xl shadow-sm transition shrink-0"
+                                        >
+                                            <ExternalLink className="w-4 h-4" />
+                                            <span>Track on Steadfast</span>
+                                        </a>
+                                    </div>
+                                )}
 
                                 {/* Timeline */}
                                 <div className="relative space-y-8 mb-8">

@@ -178,6 +178,7 @@ export default async function Footer() {
                             <li><Link href="/category/beauty-skincare" className="hover:text-white transition-colors">বিউটি ও স্কিনকেয়ার</Link></li>
                             <li><Link href="/category/sports" className="hover:text-white transition-colors">স্পোর্টস ও ফিটনেস</Link></li>
                             <li><Link href="/flash-sale" className="text-emerald-400 hover:text-white font-medium transition-colors">ফ্ল্যাশ সেল অফার</Link></li>
+                            <li><Link href="/lp/top-deals" className="text-amber-400 hover:text-white font-semibold transition-colors">🔥 সেরা ৫টি হট ডিল</Link></li>
                         </ul>
                     </div>
 
