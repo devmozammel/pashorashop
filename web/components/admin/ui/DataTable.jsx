@@ -3,7 +3,7 @@
 import { useState, useEffect } from "react";
 import { Search, ChevronLeft, ChevronRight, Inbox } from "lucide-react";
 
-export default function DataTable({ columns, data = [], searchKey = "name", onSearch, onSelectionChange }) {
+export default function DataTable({ columns, data = [], searchKey = "name", onSearch, onSelectionChange, renderMobileCard }) {
     const [searchTerm, setSearchTerm] = useState("");
     const itemsPerPage = 10;
 
@@ -95,8 +95,27 @@ export default function DataTable({ columns, data = [], searchKey = "name", onSe
                 </div>
             </div>
 
+            {/* Mobile Card View (when renderMobileCard is provided) */}
+            {renderMobileCard && (
+                <div className="md:hidden space-y-3">
+                    {paginatedData.length > 0 ? (
+                        paginatedData.map((row, rowIdx) => (
+                            <div key={row.id || rowIdx}>
+                                {renderMobileCard(row)}
+                            </div>
+                        ))
+                    ) : (
+                        <div className="rounded-xl border border-slate-200/90 bg-white px-4 py-12 text-center text-slate-400">
+                            <Inbox className="w-8 h-8 mx-auto mb-2 opacity-30" />
+                            <p className="font-semibold text-slate-600 text-sm">কোনো তথ্য পাওয়া যায়নি</p>
+                            <p className="text-xs mt-0.5">অনুসন্ধানের কি-ওয়ার্ড পরিবর্তন করে দেখুন।</p>
+                        </div>
+                    )}
+                </div>
+            )}
+
             {/* Table Container */}
-            <div className="rounded-xl border border-slate-200/90 bg-white overflow-hidden shadow-xs">
+            <div className={`${renderMobileCard ? "hidden md:block" : ""} rounded-xl border border-slate-200/90 bg-white overflow-hidden shadow-xs`}>
                 <div className="overflow-x-auto">
                     <table className="w-full text-xs text-left">
                         <thead className="bg-slate-50/80 text-slate-500 border-b border-slate-200/80 uppercase tracking-wider text-[11px] font-semibold">
@@ -169,7 +188,7 @@ export default function DataTable({ columns, data = [], searchKey = "name", onSe
                     >
                         <ChevronLeft className="h-4 w-4 text-slate-600" />
                     </button>
-                    <div className="flex items-center gap-1">
+                    <div className="flex flex-wrap justify-center items-center gap-1">
                         {Array.from({ length: totalPages }, (_, i) => i + 1).map(p => (
                             <button
                                 key={p}

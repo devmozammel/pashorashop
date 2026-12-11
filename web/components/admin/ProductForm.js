@@ -437,8 +437,8 @@ export default function ProductForm({ initialData, categories }) {
                                 <div className="flex items-center gap-2 text-sm font-semibold text-violet-800 mb-4">
                                     <Zap className="w-4 h-4 text-violet-600" /> Auto-generate Combinations
                                 </div>
-                                <div className="flex flex-col md:flex-row gap-3 items-end">
-                                    <div className="flex-1">
+                                <div className="flex flex-col md:flex-row gap-3 md:items-end">
+                                    <div className="w-full md:flex-1">
                                         <label className="text-xs font-semibold text-violet-700 mb-1.5 block uppercase tracking-wider">Sizes</label>
                                         <input
                                             value={bulkSizes} onChange={(e) => setBulkSizes(e.target.value)}
@@ -446,7 +446,7 @@ export default function ProductForm({ initialData, categories }) {
                                             className="w-full px-3 py-2 bg-white border border-violet-200 rounded-lg focus:ring-2 focus:ring-violet-200 outline-none text-sm"
                                         />
                                     </div>
-                                    <div className="flex-1">
+                                    <div className="w-full md:flex-1">
                                         <label className="text-xs font-semibold text-violet-700 mb-1.5 block uppercase tracking-wider">Colors</label>
                                         <input
                                             value={bulkColors} onChange={(e) => setBulkColors(e.target.value)}
@@ -454,16 +454,113 @@ export default function ProductForm({ initialData, categories }) {
                                             className="w-full px-3 py-2 bg-white border border-violet-200 rounded-lg focus:ring-2 focus:ring-violet-200 outline-none text-sm"
                                         />
                                     </div>
-                                    <Button type="button" onClick={generateCombinations} className="bg-violet-600 hover:bg-violet-700 text-white rounded-lg h-[38px] px-5 shadow-sm font-medium">
+                                    <Button type="button" onClick={generateCombinations} className="w-full md:w-auto bg-violet-600 hover:bg-violet-700 text-white rounded-lg h-[38px] px-5 shadow-sm font-medium">
                                         Generate
                                     </Button>
                                 </div>
                             </div>
 
-                            {/* Variants Table */}
+                            {/* Variants Table (Desktop) & Cards (Mobile) */}
                             {formData.variants.length > 0 ? (
-                                <div className="border border-gray-200 rounded-xl overflow-hidden">
-                                    <table className="w-full text-sm">
+                                <>
+                                    {/* Mobile Variant Cards */}
+                                    <div className="md:hidden space-y-3">
+                                        {formData.variants.map((v, idx) => (
+                                            <div key={idx} className="bg-gray-50/70 border border-gray-200 rounded-xl p-3.5 space-y-3">
+                                                <div className="flex items-center justify-between border-b border-gray-200 pb-2">
+                                                    <span className="text-xs font-bold text-gray-700">
+                                                        Variant #{idx + 1} {v.size || v.color ? `(${[v.size, v.color].filter(Boolean).join(" / ")})` : ""}
+                                                    </span>
+                                                    <div className="flex items-center gap-3">
+                                                        <label className="flex items-center gap-1.5 text-xs font-semibold text-gray-600 cursor-pointer">
+                                                            <input
+                                                                type="checkbox"
+                                                                checked={v.isActive !== false}
+                                                                onChange={(e) => updateVariant(idx, "isActive", e.target.checked)}
+                                                                className="w-4 h-4 text-blue-600 rounded"
+                                                            />
+                                                            Active
+                                                        </label>
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => removeVariant(idx)}
+                                                            className="p-1.5 text-red-500 bg-red-50 rounded-lg"
+                                                            title="Delete Variant"
+                                                        >
+                                                            <Trash className="w-4 h-4" />
+                                                        </button>
+                                                    </div>
+                                                </div>
+
+                                                <div className="grid grid-cols-2 gap-2.5 text-xs">
+                                                    <div>
+                                                        <label className="block text-[10px] font-bold text-gray-500 uppercase mb-1">Size</label>
+                                                        <input
+                                                            value={v.size || ""}
+                                                            onChange={(e) => updateVariant(idx, "size", e.target.value)}
+                                                            className="w-full px-3 py-2 border border-gray-200 rounded-lg bg-white text-sm outline-none focus:ring-2 focus:ring-blue-100 focus:border-blue-400"
+                                                            placeholder="Size (e.g. L)"
+                                                        />
+                                                    </div>
+                                                    <div>
+                                                        <label className="block text-[10px] font-bold text-gray-500 uppercase mb-1">Color</label>
+                                                        <input
+                                                            value={v.color || ""}
+                                                            onChange={(e) => updateVariant(idx, "color", e.target.value)}
+                                                            className="w-full px-3 py-2 border border-gray-200 rounded-lg bg-white text-sm outline-none focus:ring-2 focus:ring-blue-100 focus:border-blue-400"
+                                                            placeholder="Color"
+                                                        />
+                                                    </div>
+                                                    <div>
+                                                        <label className="block text-[10px] font-bold text-gray-500 uppercase mb-1">Variant SKU</label>
+                                                        <input
+                                                            value={v.sku || ""}
+                                                            onChange={(e) => updateVariant(idx, "sku", e.target.value)}
+                                                            className="w-full px-3 py-2 border border-gray-200 rounded-lg bg-white text-sm uppercase font-semibold outline-none focus:ring-2 focus:ring-blue-100 focus:border-blue-400"
+                                                            placeholder="SKU"
+                                                        />
+                                                    </div>
+                                                    <div>
+                                                        <label className="block text-[10px] font-bold text-gray-500 uppercase mb-1">Stock</label>
+                                                        <input
+                                                            type="number"
+                                                            inputMode="numeric"
+                                                            value={v.stock}
+                                                            onChange={(e) => updateVariant(idx, "stock", e.target.value)}
+                                                            min="0"
+                                                            className="w-full px-3 py-2 border border-gray-200 rounded-lg bg-white text-sm outline-none focus:ring-2 focus:ring-blue-100 focus:border-blue-400"
+                                                        />
+                                                    </div>
+                                                    <div>
+                                                        <label className="block text-[10px] font-bold text-gray-500 uppercase mb-1">Regular Price (৳)</label>
+                                                        <input
+                                                            type="number"
+                                                            inputMode="numeric"
+                                                            value={v.price || ""}
+                                                            onChange={(e) => updateVariant(idx, "price", e.target.value)}
+                                                            placeholder="0"
+                                                            className="w-full px-3 py-2 border border-gray-200 rounded-lg bg-white text-sm font-semibold outline-none focus:ring-2 focus:ring-blue-100 focus:border-blue-400"
+                                                        />
+                                                    </div>
+                                                    <div>
+                                                        <label className="block text-[10px] font-bold text-gray-500 uppercase mb-1">Sale Price (৳)</label>
+                                                        <input
+                                                            type="number"
+                                                            inputMode="numeric"
+                                                            value={v.salePrice || ""}
+                                                            onChange={(e) => updateVariant(idx, "salePrice", e.target.value)}
+                                                            placeholder="0"
+                                                            className="w-full px-3 py-2 border border-gray-200 rounded-lg bg-white text-sm font-semibold text-emerald-700 outline-none focus:ring-2 focus:ring-blue-100 focus:border-blue-400"
+                                                        />
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        ))}
+                                    </div>
+
+                                    {/* Desktop Variants Table */}
+                                    <div className="hidden md:block border border-gray-200 rounded-xl overflow-x-auto">
+                                        <table className="w-full text-sm min-w-[700px]">
                                         <thead className="bg-gray-50 border-b border-gray-200">
                                             <tr>
                                                 <th className="px-4 py-3 text-left font-semibold text-gray-600">Size</th>
@@ -510,6 +607,7 @@ export default function ProductForm({ initialData, categories }) {
                                         </tbody>
                                     </table>
                                 </div>
+                                </>
                             ) : (
                                 <div className="text-center py-8 text-gray-500 text-sm">No variants added. Start generating above.</div>
                             )}

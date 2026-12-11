@@ -529,8 +529,8 @@ function AdminOrdersContent() {
                     </div>
                 </div>
 
-                {/* Orders Table */}
-                <div className="flex-1 overflow-x-auto">
+                {/* Orders Table (Desktop) & Cards (Mobile) */}
+                <div className="flex-1">
                     {isLoading ? (
                         <div className="flex flex-col justify-center items-center py-24">
                             <Loader2 className="w-7 h-7 animate-spin text-emerald-600 mb-2" />
@@ -543,6 +543,182 @@ function AdminOrdersContent() {
                             <p className="mt-1">অন্য কোনো ফিল্টার বা সার্চ দিয়ে চেষ্টা করুন।</p>
                         </div>
                     ) : (
+                        <>
+                        {/* Mobile Card View */}
+                        <div className="md:hidden divide-y divide-slate-200/80">
+                            <div className="px-4 py-2.5 bg-slate-50/90 flex items-center justify-between text-[11px] font-semibold text-slate-600 border-b border-slate-200/80">
+                                <label className="flex items-center gap-2 cursor-pointer">
+                                    <input
+                                        type="checkbox"
+                                        checked={orders.length > 0 && selectedOrderIds.length === orders.length}
+                                        onChange={handleToggleSelectAll}
+                                        className="rounded border-slate-300 text-emerald-600 focus:ring-emerald-500"
+                                    />
+                                    <span>সব সিলেক্ট করুন ({orders.length})</span>
+                                </label>
+                                <span>সর্বমোট অর্ডার</span>
+                            </div>
+                            {orders.map(order => {
+                                const isRowSelected = selectedOrderIds.includes(order.id);
+                                const isDispatched = Boolean(order.trackingNumber);
+                                const isLoadingRow = rowLoading[order.id];
+                                const cleanPhone = formatCleanPhone(order.phone);
+
+                                return (
+                                    <div key={order.id} className={`p-4 space-y-3 transition ${isRowSelected ? "bg-emerald-50/40" : "bg-white"}`}>
+                                        {/* Top Row: Checkbox, Order#, Status, Date */}
+                                        <div className="flex items-start justify-between gap-2">
+                                            <div className="flex items-start gap-2.5 min-w-0">
+                                                <input
+                                                    type="checkbox"
+                                                    checked={isRowSelected}
+                                                    onChange={() => handleToggleSelectRow(order.id)}
+                                                    className="mt-0.5 rounded border-slate-300 text-emerald-600 focus:ring-emerald-500 shrink-0"
+                                                />
+                                                <div className="min-w-0">
+                                                    <Link href={`/admin/orders/${order.id}`} className="font-mono text-xs font-bold text-emerald-700 hover:underline break-all">
+                                                        {order.orderNumber}
+                                                    </Link>
+                                                    <p className="text-[11px] text-slate-400 mt-0.5">
+                                                        {new Date(order.createdAt).toLocaleDateString()}
+                                                    </p>
+                                                </div>
+                                            </div>
+                                            <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold border shrink-0 ${statusColors[order.status] || "bg-slate-100 text-slate-700"}`}>
+                                                {order.status}
+                                            </span>
+                                        </div>
+
+                                        {/* Customer + Contact + Trust Score */}
+                                        <div className="bg-slate-50/80 rounded-xl p-3 border border-slate-100 space-y-1.5">
+                                            <div className="flex items-center justify-between gap-2">
+                                                <span className="font-bold text-xs text-slate-900 truncate">{order.customerName}</span>
+                                                <span className="font-black text-sm text-slate-900 tabular-nums shrink-0">
+                                                    ৳ {Number(order.total || 0).toLocaleString()}
+                                                </span>
+                                            </div>
+                                            <div className="flex items-center justify-between gap-2 flex-wrap">
+                                                <div className="flex items-center gap-1.5">
+                                                    <a href={`tel:${order.phone}`} className="text-xs font-mono text-slate-600 hover:text-blue-600">
+                                                        {order.phone}
+                                                    </a>
+                                                    {cleanPhone && (
+                                                        <>
+                                                            <a
+                                                                href={`https://wa.me/${cleanPhone}?text=${encodeURIComponent(`হ্যালো ${order.customerName || ''}, Pashora Shop থেকে আপনার অর্ডার #${order.orderNumber} এর কনফার্মেশনের জন্য যোগাযোগ করছি।`)}`}
+                                                                target="_blank"
+                                                                rel="noopener noreferrer"
+                                                                className="text-emerald-600 p-1 rounded bg-white border border-emerald-200"
+                                                                title="WhatsApp"
+                                                            >
+                                                                <MessageCircle className="w-3.5 h-3.5" />
+                                                            </a>
+                                                            <a
+                                                                href={`tel:${order.phone}`}
+                                                                className="text-blue-600 p-1 rounded bg-white border border-blue-200"
+                                                                title="Call"
+                                                            >
+                                                                <Phone className="w-3.5 h-3.5" />
+                                                            </a>
+                                                        </>
+                                                    )}
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => handleCopyRowCustomerDetails(order)}
+                                                        className="text-slate-500 p-1 rounded bg-white border border-slate-200"
+                                                        title="কপি করুন"
+                                                    >
+                                                        {copiedOrderId === order.id ? <Check className="w-3.5 h-3.5 text-emerald-600" /> : <Copy className="w-3.5 h-3.5" />}
+                                                    </button>
+                                                </div>
+                                                <span className="text-[10px] font-bold text-slate-500">
+                                                    {order.paymentMethod} • <span className={order.paymentStatus === "PAID" ? "text-emerald-600" : "text-amber-600"}>{order.paymentStatus}</span>
+                                                </span>
+                                            </div>
+                                            <div>
+                                                <CustomerTrustBadge score={order.customerScore} isAbnormal={order.isAbnormal} />
+                                            </div>
+                                        </div>
+
+                                        {/* Steadfast & Actions */}
+                                        <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
+                                            {isDispatched ? (
+                                                <div className="flex flex-wrap items-center gap-1.5">
+                                                    <span className="font-mono text-[10px] font-bold text-slate-700 bg-slate-100 px-2 py-1 rounded border border-slate-200">
+                                                        {order.trackingNumber}
+                                                    </span>
+                                                    {cleanPhone && (
+                                                        <a
+                                                            href={getTrackingWhatsAppUrl(order)}
+                                                            target="_blank"
+                                                            rel="noopener noreferrer"
+                                                            onClick={() => {
+                                                                fetch(`/api/admin/orders/${order.id}/tracking-notify`, { method: "POST" }).catch(() => {});
+                                                            }}
+                                                            className="inline-flex items-center gap-1 bg-emerald-600 hover:bg-emerald-700 text-white px-2.5 py-1 rounded-md text-[11px] font-bold shadow-2xs"
+                                                        >
+                                                            <MessageCircle className="w-3 h-3" />
+                                                            <span>ট্র্যাকিং পাঠান</span>
+                                                        </a>
+                                                    )}
+                                                    <a
+                                                        href={`https://steadfast.com.bd/t/${order.trackingNumber}`}
+                                                        target="_blank"
+                                                        rel="noopener noreferrer"
+                                                        className="p-1.5 rounded-md bg-blue-50 text-blue-600 border border-blue-200"
+                                                        title="Steadfast-এ ট্র্যাক করুন"
+                                                    >
+                                                        <ExternalLink className="w-3.5 h-3.5" />
+                                                    </a>
+                                                    <button
+                                                        onClick={() => handleSyncSingle(order.id)}
+                                                        disabled={Boolean(isLoadingRow)}
+                                                        className="p-1.5 rounded-md bg-slate-100 text-slate-600 border border-slate-200"
+                                                        title="Sync"
+                                                    >
+                                                        <RefreshCw className={`w-3.5 h-3.5 ${isLoadingRow === 'syncing' ? 'animate-spin text-emerald-600' : ''}`} />
+                                                    </button>
+                                                </div>
+                                            ) : (
+                                                order.status !== "CANCELLED" ? (
+                                                    <button
+                                                        onClick={() => handleDispatchSingle(order.id, order.orderNumber)}
+                                                        disabled={Boolean(isLoadingRow)}
+                                                        className="inline-flex items-center gap-1.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 px-3 py-1.5 rounded-lg text-xs font-bold"
+                                                    >
+                                                        {isLoadingRow === 'dispatching' ? (
+                                                            <><Loader2 className="w-3.5 h-3.5 animate-spin" /> বুকিং হচ্ছে...</>
+                                                        ) : (
+                                                            <><Truck className="w-3.5 h-3.5" /> Steadfast বুকিং</>
+                                                        )}
+                                                    </button>
+                                                ) : <span />
+                                            )}
+
+                                            <div className="flex items-center gap-1.5 ml-auto">
+                                                <Link
+                                                    href={`/admin/orders/${order.id}`}
+                                                    className="inline-flex items-center gap-1 bg-white border border-slate-200 text-slate-700 px-3 py-1.5 rounded-lg text-xs font-semibold shadow-2xs"
+                                                >
+                                                    <Eye className="w-3.5 h-3.5" /> View
+                                                </Link>
+                                                <button
+                                                    onClick={() => handleDeleteSingle(order.id, order.orderNumber)}
+                                                    disabled={isLoadingRow === 'deleting'}
+                                                    className="p-1.5 rounded-lg border border-slate-200 text-slate-400 hover:text-rose-600 hover:bg-rose-50"
+                                                    title="Delete"
+                                                >
+                                                    {isLoadingRow === 'deleting' ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Trash2 className="w-3.5 h-3.5" />}
+                                                </button>
+                                            </div>
+                                        </div>
+                                    </div>
+                                );
+                            })}
+                        </div>
+
+                        {/* Desktop Table View */}
+                        <div className="hidden md:block overflow-x-auto">
                         <table className="w-full text-xs text-left">
                             <thead className="bg-slate-50/80 text-slate-500 font-semibold border-b border-slate-200/80 uppercase tracking-wider text-[11px]">
                                 <tr>
@@ -777,6 +953,8 @@ function AdminOrdersContent() {
                                 })}
                             </tbody>
                         </table>
+                        </div>
+                        </>
                     )}
                 </div>
 
