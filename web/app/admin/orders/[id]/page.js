@@ -695,8 +695,8 @@ export default function OrderDetailsPage({ params }) {
                                 <Package className="w-4 h-4 text-gray-500" />
                                 <h3 className="font-bold text-gray-800">Order Items</h3>
                             </div>
-                            <div className="p-0">
-                                <table className="w-full text-sm text-left">
+                            <div className="p-0 overflow-x-auto">
+                                <table className="w-full text-sm text-left min-w-[480px]">
                                     <thead className="bg-gray-50/50 text-gray-500 font-medium border-b">
                                         <tr>
                                             <th className="px-6 py-3">Product</th>

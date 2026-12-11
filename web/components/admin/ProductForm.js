@@ -285,16 +285,16 @@ export default function ProductForm({ initialData, categories }) {
     return (
         <form onSubmit={handleSubmit} className="max-w-6xl mx-auto pb-20">
             {/* Header Sticky Actions */}
-            <div className="sticky top-0 z-20 flex justify-between items-center bg-gray-50/95 backdrop-blur py-4 mb-8 border-b border-gray-200">
+            <div className="sticky top-0 z-20 flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-gray-50/95 backdrop-blur py-3 sm:py-4 mb-6 sm:mb-8 border-b border-gray-200">
                 <div>
-                    <h1 className="text-2xl font-bold text-gray-900">{initialData?.id ? "Edit Product" : "Create Product"}</h1>
-                    <p className="text-sm text-gray-500 mt-1">Fill in the details below to publish your product.</p>
+                    <h1 className="text-xl sm:text-2xl font-bold text-gray-900">{initialData?.id ? "Edit Product" : "Create Product"}</h1>
+                    <p className="text-xs sm:text-sm text-gray-500 mt-0.5 sm:mt-1">Fill in the details below to publish your product.</p>
                 </div>
-                <div className="flex items-center gap-3">
-                    <Button type="button" variant="outline" onClick={() => router.back()} className="h-10 px-5 rounded-full border-gray-300 text-gray-700 hover:bg-white hover:border-gray-400">
+                <div className="flex items-center gap-2.5 sm:gap-3 w-full sm:w-auto">
+                    <Button type="button" variant="outline" onClick={() => router.back()} className="flex-1 sm:flex-none h-10 px-4 sm:px-5 rounded-full border-gray-300 text-gray-700 hover:bg-white hover:border-gray-400">
                         Cancel
                     </Button>
-                    <Button type="submit" disabled={loading} className="h-10 px-6 rounded-full bg-blue-600 hover:bg-blue-700 shadow-sm text-white font-medium transition-all">
+                    <Button type="submit" disabled={loading} className="flex-1 sm:flex-none h-10 px-5 sm:px-6 rounded-full bg-blue-600 hover:bg-blue-700 shadow-sm text-white font-medium transition-all">
                         {loading && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}
                         {initialData?.id ? "Save Changes" : "Publish Product"}
                     </Button>
@@ -378,16 +378,16 @@ export default function ProductForm({ initialData, categories }) {
                                 <div className="flex-grow border-t border-gray-100"></div>
                             </div>
 
-                            <div className="flex gap-3 mb-6">
+                            <div className="flex flex-col sm:flex-row gap-2.5 sm:gap-3 mb-6">
                                 <div className="relative flex-1">
                                     <input
                                         value={imageUrlInput} onChange={(e) => setImageUrlInput(e.target.value)}
                                         placeholder="Paste image URL here (https://...)"
-                                        className="w-full pl-10 pr-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl focus:bg-white focus:ring-2 focus:ring-indigo-100 focus:border-indigo-500 outline-none transition-all"
+                                        className="w-full pl-10 pr-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl focus:bg-white focus:ring-2 focus:ring-indigo-100 focus:border-indigo-500 outline-none transition-all text-sm"
                                     />
                                     <ImageIcon className="w-5 h-5 text-gray-400 absolute left-3 top-3" />
                                 </div>
-                                <Button type="button" onClick={addImage} className="rounded-xl px-6 bg-indigo-50 text-indigo-700 hover:bg-indigo-100 border-none shadow-none font-semibold">
+                                <Button type="button" onClick={addImage} className="w-full sm:w-auto rounded-xl px-6 py-2.5 bg-indigo-50 text-indigo-700 hover:bg-indigo-100 border-none shadow-none font-semibold">
                                     Add
                                 </Button>
                             </div>
@@ -403,12 +403,12 @@ export default function ProductForm({ initialData, categories }) {
                                     {formData.images.map((url, idx) => (
                                         <div key={idx} className="relative group aspect-square border border-gray-200 rounded-xl overflow-hidden shadow-sm bg-gray-50">
                                             <img src={url} alt={`Product ${idx}`} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" />
-                                            <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
+                                            <div className="absolute inset-0 bg-black/20 sm:bg-black/40 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity flex items-start justify-end sm:items-center sm:justify-center p-1.5 sm:p-0">
                                                 <button
                                                     type="button" onClick={() => removeImage(idx)}
-                                                    className="bg-red-500 text-white p-2 rounded-full hover:bg-red-600 hover:scale-110 transition-all shadow-lg"
+                                                    className="bg-red-500 text-white p-1.5 sm:p-2 rounded-full hover:bg-red-600 hover:scale-110 transition-all shadow-lg"
                                                 >
-                                                    <Trash className="w-4 h-4" />
+                                                    <Trash className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
                                                 </button>
                                             </div>
                                             {idx === 0 && <span className="absolute top-2 left-2 bg-blue-500 text-white text-[10px] uppercase font-bold px-2 py-0.5 rounded-full">Main</span>}
