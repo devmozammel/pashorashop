@@ -16,9 +16,23 @@ import {
     ArrowRight,
     Plus,
     Search,
+    ShieldAlert,
+    ShieldCheck,
+    Ban,
+    Send,
+    Check,
+    RefreshCw,
 } from "lucide-react";
 import { toast } from "sonner";
 import { formatDistanceToNow } from "date-fns";
+
+const CALL_STATUS_OPTIONS = [
+    { value: "NEW", label: "নতুন", cls: "bg-slate-100 text-slate-700 border-slate-200" },
+    { value: "CALLED", label: "কল করা হয়েছে", cls: "bg-blue-50 text-blue-700 border-blue-200" },
+    { value: "NO_ANSWER", label: "রিসিভ করেনি", cls: "bg-amber-50 text-amber-700 border-amber-200" },
+    { value: "FOLLOW_UP", label: "ফলো-আপ", cls: "bg-purple-50 text-purple-700 border-purple-200" },
+    { value: "FAKE", label: "ভুয়া / বাতিল", cls: "bg-rose-50 text-rose-700 border-rose-200" },
+];
 
 function parseRowItems(rawItems) {
     let items = [];
@@ -51,11 +65,192 @@ function normalizePhoneDisplay(phone) {
     return clean || phone;
 }
 
+function TrustBadge({ score }) {
+    if (!score) return null;
+    if (score.isBlacklisted) {
+        return (
+            <span className="inline-flex items-center gap-1 text-[10px] px-1.5 py-0.5 rounded-full font-bold bg-red-100 text-red-700 border border-red-200">
+                <Ban className="w-2.5 h-2.5" />
+                ব্লকলিস্টেড
+            </span>
+        );
+    }
+    if (score.riskLevel === "HIGH_RISK") {
+        return (
+            <span className="inline-flex items-center gap-1 text-[10px] px-1.5 py-0.5 rounded-full font-bold bg-rose-50 text-rose-700 border border-rose-200">
+                <ShieldAlert className="w-2.5 h-2.5" />
+                {score.badgeText || "হাই রিস্ক"}
+            </span>
+        );
+    }
+    if (score.riskLevel === "TRUSTED") {
+        return (
+            <span className="inline-flex items-center gap-1 text-[10px] px-1.5 py-0.5 rounded-full font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                <ShieldCheck className="w-2.5 h-2.5" />
+                {score.badgeText || "বিশ্বস্ত"} ({score.successRate}%)
+            </span>
+        );
+    }
+    return null;
+}
+
+function ReceiveHistoryBadge({ row, isChecking, onCheckCourier }) {
+    const fraud = row.steadfastFraud;
+    const score = row.customerScore;
+
+    if (fraud?.ok) {
+        const receivedPct =
+            fraud.deliveryRatio !== null && fraud.deliveryRatio !== undefined
+                ? Number(fraud.deliveryRatio)
+                : 0;
+        const notReceivedPct =
+            fraud.returnRatio !== null && fraud.returnRatio !== undefined
+                ? Number(fraud.returnRatio)
+                : fraud.cancellationRatio !== null && fraud.cancellationRatio !== undefined
+                ? Number(fraud.cancellationRatio)
+                : receivedPct > 0
+                ? Math.max(0, 100 - receivedPct)
+                : 0;
+
+        const receivedColor =
+            receivedPct >= 80
+                ? "text-emerald-700"
+                : receivedPct >= 50
+                ? "text-amber-700"
+                : "text-rose-700";
+        const notReceivedColor =
+            notReceivedPct > 40
+                ? "text-rose-700"
+                : notReceivedPct > 15
+                ? "text-amber-700"
+                : "text-emerald-700";
+
+        return (
+            <div className="mt-1.5 bg-slate-50 border border-slate-200 rounded-lg p-1.5 space-y-1 max-w-[240px]">
+                <div className="flex items-center justify-between gap-1.5 text-[10px] font-bold">
+                    <div className="flex items-center gap-1.5">
+                        <span className={receivedColor}>রিসিভ করেছে: {receivedPct}%</span>
+                        <span className="text-slate-300">|</span>
+                        <span className={notReceivedColor}>রিসিভ করেনি: {notReceivedPct}%</span>
+                    </div>
+                    <button
+                        type="button"
+                        onClick={() => onCheckCourier(row, true)}
+                        disabled={isChecking}
+                        className="text-slate-400 hover:text-indigo-600 p-0.5 rounded transition"
+                        title="Steadfast কুরিয়ার হিস্ট্রি রিফ্রেশ করুন"
+                    >
+                        <RefreshCw className={`w-3 h-3 ${isChecking ? "animate-spin text-indigo-600" : ""}`} />
+                    </button>
+                </div>
+                <div className="w-full bg-slate-200 rounded-full h-1.5 overflow-hidden flex">
+                    <div className="bg-emerald-500 h-full" style={{ width: `${Math.min(100, Math.max(0, receivedPct))}%` }} />
+                    <div className="bg-rose-500 h-full" style={{ width: `${Math.min(100, Math.max(0, notReceivedPct))}%` }} />
+                </div>
+                <div className="flex items-center justify-between gap-1 text-[9px] text-slate-500">
+                    <span className="truncate">
+                        {fraud.volumeRange && fraud.volumeRange !== "N/A" ? fraud.volumeRange : "Steadfast কুরিয়ার"}
+                    </span>
+                    {fraud.totalReports > 0 && (
+                        <span className="text-rose-600 font-bold shrink-0">রিপোর্ট: {fraud.totalReports}টি</span>
+                    )}
+                </div>
+            </div>
+        );
+    }
+
+    // Fallback to internal store order history (shows 0% when customer has not received any product)
+    const delivered = score?.deliveredOrders || 0;
+    const cancelled = score?.cancelledOrders || 0;
+    const completed = delivered + cancelled;
+    const receivedPct = delivered > 0 ? Math.round((delivered / completed) * 100) : 0;
+    const notReceivedPct = completed > 0 ? Math.round((cancelled / completed) * 100) : 0;
+
+    return (
+        <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+            <span
+                className={`inline-flex items-center gap-1.5 text-[10px] px-2 py-0.5 rounded-md font-bold border ${
+                    receivedPct === 0
+                        ? "bg-slate-100 text-slate-700 border-slate-200"
+                        : receivedPct >= 80
+                        ? "bg-emerald-50 text-emerald-700 border-emerald-200"
+                        : receivedPct >= 50
+                        ? "bg-amber-50 text-amber-700 border-amber-200"
+                        : "bg-rose-50 text-rose-700 border-rose-200"
+                }`}
+                title={
+                    completed > 0
+                        ? `স্টোর অর্ডার: ${delivered}টি রিসিভ, ${cancelled}টি বাতিল`
+                        : "এখনো কোনো প্রোডাক্ট রিসিভ করেনি"
+                }
+            >
+                <span>রিসিভ করেছে: {receivedPct}%</span>
+                <span className="opacity-40">|</span>
+                <span className={notReceivedPct > 0 ? "text-rose-600" : ""}>
+                    রিসিভ করেনি: {notReceivedPct}%
+                </span>
+            </span>
+
+            {row.phone && (
+                <button
+                    type="button"
+                    onClick={() => onCheckCourier(row, false)}
+                    disabled={isChecking}
+                    className="inline-flex items-center gap-1 text-[10px] font-semibold text-indigo-700 bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 px-1.5 py-0.5 rounded-md transition disabled:opacity-50"
+                    title="Steadfast কুরিয়ার থেকে সারা দেশের রিসিভ হিস্ট্রি দেখুন"
+                >
+                    {isChecking ? (
+                        <Loader2 className="w-2.5 h-2.5 animate-spin" />
+                    ) : (
+                        <Truck className="w-2.5 h-2.5" />
+                    )}
+                    <span>{isChecking ? "চেক হচ্ছে..." : "কুরিয়ার চেক"}</span>
+                </button>
+            )}
+        </div>
+    );
+}
+
 export default function AbandonedCartsPage() {
     const [checkouts, setCheckouts] = useState([]);
     const [isLoading, setIsLoading] = useState(true);
     const [selectedIds, setSelectedIds] = useState([]);
     const [isBulkDeleting, setIsBulkDeleting] = useState(false);
+    const [activeFilter, setActiveFilter] = useState("ALL");
+    const [updatingStatusId, setUpdatingStatusId] = useState(null);
+    const [sendingWaId, setSendingWaId] = useState(null);
+    const [checkingFraudId, setCheckingFraudId] = useState(null);
+
+    const handleCheckCourier = async (row, force = false) => {
+        if (!row?.phone) return;
+        setCheckingFraudId(row.id);
+        try {
+            const res = await fetch(
+                `/api/admin/steadfast/fraud-check?phone=${encodeURIComponent(row.phone)}${force ? "&force=true" : ""}`
+            );
+            const data = await res.json();
+            if (data.ok) {
+                const targetPhone = normalizePhoneDisplay(row.phone);
+                setCheckouts((prev) =>
+                    prev.map((item) => {
+                        if (item.id === row.id || (targetPhone && normalizePhoneDisplay(item.phone) === targetPhone)) {
+                            return { ...item, steadfastFraud: data };
+                        }
+                        return item;
+                    })
+                );
+                const taken = data.deliveryRatio !== null && data.deliveryRatio !== undefined ? `${data.deliveryRatio}%` : "0%";
+                const notTaken = data.returnRatio !== null && data.returnRatio !== undefined ? `${data.returnRatio}%` : "0%";
+                toast.success(`রিসিভ করেছে: ${taken} | রিসিভ করেনি: ${notTaken}`);
+            } else {
+                toast.error(data.message || "Steadfast থেকে কুরিয়ার হিস্ট্রি পাওয়া যায়নি");
+            }
+        } catch {
+            toast.error("কুরিয়ার হিস্ট্রি চেক করতে সমস্যা হয়েছে");
+        } finally {
+            setCheckingFraudId(null);
+        }
+    };
 
     // Dynamic delivery fees from store_settings
     const [deliveryFees, setDeliveryFees] = useState({ inside: 70, outside: 130 });
@@ -108,6 +303,67 @@ export default function AbandonedCartsPage() {
     useEffect(() => {
         fetchCheckouts();
     }, []);
+
+    const filteredCheckouts = useMemo(() => {
+        if (activeFilter === "ALL") return checkouts;
+        if (activeFilter === "NO_ADDRESS") {
+            return checkouts.filter((c) => !c.address || !c.address.trim());
+        }
+        return checkouts.filter((c) => (c.callStatus || "NEW") === activeFilter);
+    }, [checkouts, activeFilter]);
+
+    const handleCallStatusChange = async (id, callStatus) => {
+        setUpdatingStatusId(id);
+        try {
+            const res = await fetch("/api/admin/abandoned-checkouts", {
+                method: "PATCH",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ id, callStatus }),
+            });
+            const data = await res.json();
+            if (res.ok && data.ok) {
+                setCheckouts((prev) =>
+                    prev.map((c) => (c.id === id ? { ...c, callStatus } : c))
+                );
+                toast.success("কল স্ট্যাটাস আপডেট হয়েছে");
+            } else {
+                toast.error(data.message || "স্ট্যাটাস আপডেট ব্যর্থ হয়েছে");
+            }
+        } catch {
+            toast.error("স্ট্যাটাস আপডেট করতে সমস্যা হয়েছে");
+        } finally {
+            setUpdatingStatusId(null);
+        }
+    };
+
+    const handleSendAutoWhatsApp = async (row) => {
+        setSendingWaId(row.id);
+        try {
+            const res = await fetch(`/api/admin/abandoned-checkouts/${row.id}/remind`, {
+                method: "POST",
+            });
+            const data = await res.json();
+            if (res.ok && data.ok) {
+                setCheckouts((prev) =>
+                    prev.map((c) =>
+                        c.id === row.id
+                            ? { ...c, recoveryNotifiedAt: new Date().toISOString() }
+                            : c
+                    )
+                );
+                toast.success("WhatsApp API দিয়ে রিমাইন্ডার পাঠানো হয়েছে!");
+            } else if (data.fallbackUrl) {
+                window.open(data.fallbackUrl, "_blank", "noopener,noreferrer");
+                toast.info(data.message || "WhatsApp ওয়েব লিংক খোলা হয়েছে");
+            } else {
+                toast.error(data.message || "WhatsApp পাঠানো যায়নি");
+            }
+        } catch {
+            window.open(getWhatsAppLink(row.phone, row.name), "_blank", "noopener,noreferrer");
+        } finally {
+            setSendingWaId(null);
+        }
+    };
 
     const ensureProductsLoaded = async () => {
         if (productsLoaded) return;
@@ -220,7 +476,11 @@ export default function AbandonedCartsPage() {
 
     const handleAddProductToOrder = (product, variant = null) => {
         const basePrice = variant
-            ? Number(variant.salePrice ?? variant.price ?? ((product.salePrice ?? product.price) + (variant.priceAdjustment || 0)))
+            ? Number(
+                  variant.salePrice ??
+                      variant.price ??
+                      (product.salePrice ?? product.price) + (variant.priceAdjustment || 0)
+              )
             : Number(product.salePrice ?? product.price ?? 0);
 
         const variantLabel = variant
@@ -230,7 +490,9 @@ export default function AbandonedCartsPage() {
 
         setOrderForm((prev) => {
             const existingIdx = prev.items.findIndex(
-                (i) => i.productId === product.id && (i.variantId || null) === (variant?.id || null)
+                (i) =>
+                    i.productId === product.id &&
+                    (i.variantId || null) === (variant?.id || null)
             );
             if (existingIdx >= 0) {
                 const next = [...prev.items];
@@ -303,7 +565,11 @@ export default function AbandonedCartsPage() {
                 toast.success(
                     `অর্ডার #${data.data.orderNumber} কনফার্ম ও Steadfast-এ বুক হয়েছে (Tracking: ${data.courierBooking.trackingCode})`
                 );
-            } else if (orderForm.autoBookCourier && data.courierBooking && !data.courierBooking.ok) {
+            } else if (
+                orderForm.autoBookCourier &&
+                data.courierBooking &&
+                !data.courierBooking.ok
+            ) {
                 toast.warning(
                     `অর্ডার #${data.data.orderNumber} Orders-এ কনফার্ম হয়েছে, তবে Steadfast বুকিং ব্যর্থ হয়েছে: ${data.courierBooking.message}`
                 );
@@ -429,7 +695,16 @@ export default function AbandonedCartsPage() {
             header: "Customer Details",
             cell: (row) => (
                 <div className="space-y-1">
-                    <p className="font-bold text-gray-900">{row.name}</p>
+                    <div className="flex flex-wrap items-center gap-1.5">
+                        <p className="font-bold text-gray-900">{row.name}</p>
+                        <TrustBadge score={row.customerScore} />
+                        {row.alreadyOrdered && (
+                            <span className="inline-flex items-center gap-1 text-[10px] px-1.5 py-0.5 rounded-full font-bold bg-blue-50 text-blue-700 border border-blue-200">
+                                <Check className="w-2.5 h-2.5" />
+                                অর্ডার করেছে (#{row.recentOrderNumber})
+                            </span>
+                        )}
+                    </div>
                     <p className="text-sm text-gray-500 font-mono">{row.phone}</p>
                     {row.address ? (
                         <p
@@ -442,6 +717,11 @@ export default function AbandonedCartsPage() {
                     ) : (
                         <p className="text-xs text-amber-600 font-medium">ঠিকানা দেওয়া হয়নি</p>
                     )}
+                    <ReceiveHistoryBadge
+                        row={row}
+                        isChecking={checkingFraudId === row.id}
+                        onCheckCourier={handleCheckCourier}
+                    />
                 </div>
             ),
         },
@@ -473,9 +753,39 @@ export default function AbandonedCartsPage() {
             ),
         },
         {
+            header: "Call Status",
+            cell: (row) => {
+                const current = row.callStatus || "NEW";
+                const meta =
+                    CALL_STATUS_OPTIONS.find((o) => o.value === current) ||
+                    CALL_STATUS_OPTIONS[0];
+                return (
+                    <div className="space-y-1">
+                        <select
+                            value={current}
+                            disabled={updatingStatusId === row.id}
+                            onChange={(e) => handleCallStatusChange(row.id, e.target.value)}
+                            className={`text-[11px] font-semibold px-2 py-1 rounded-md border focus:outline-none cursor-pointer ${meta.cls}`}
+                        >
+                            {CALL_STATUS_OPTIONS.map((opt) => (
+                                <option key={opt.value} value={opt.value}>
+                                    {opt.label}
+                                </option>
+                            ))}
+                        </select>
+                        {row.recoveryNotifiedAt && (
+                            <p className="text-[10px] text-emerald-600 font-medium">
+                                WA রিমাইন্ডার পাঠানো হয়েছে
+                            </p>
+                        )}
+                    </div>
+                );
+            },
+        },
+        {
             header: "Last Activity",
             cell: (row) => (
-                <span className="text-sm text-gray-500">
+                <span className="text-xs text-gray-500">
                     {formatDistanceToNow(new Date(row.updatedAt), { addSuffix: true })}
                 </span>
             ),
@@ -483,10 +793,10 @@ export default function AbandonedCartsPage() {
         {
             header: "Actions",
             cell: (row) => (
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-1.5">
                     <button
                         onClick={() => openConfirmModal(row)}
-                        className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-semibold text-white bg-emerald-600 hover:bg-emerald-700 rounded-md transition-colors shadow-sm"
+                        className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold text-white bg-emerald-600 hover:bg-emerald-700 rounded-md transition-colors shadow-sm"
                         title="Confirm & Send to Orders"
                     >
                         <CheckCircle2 className="w-3.5 h-3.5" />
@@ -499,12 +809,24 @@ export default function AbandonedCartsPage() {
                     >
                         <Phone className="w-4 h-4" />
                     </a>
+                    <button
+                        onClick={() => handleSendAutoWhatsApp(row)}
+                        disabled={sendingWaId === row.id}
+                        className="p-1.5 text-emerald-600 bg-emerald-50 hover:bg-emerald-100 rounded transition-colors disabled:opacity-50"
+                        title="Send WhatsApp Recovery Message"
+                    >
+                        {sendingWaId === row.id ? (
+                            <Loader2 className="w-4 h-4 animate-spin" />
+                        ) : (
+                            <Send className="w-4 h-4" />
+                        )}
+                    </button>
                     <a
                         href={getWhatsAppLink(row.phone, row.name)}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="p-1.5 text-emerald-600 bg-emerald-50 hover:bg-emerald-100 rounded transition-colors"
-                        title="Contact on WhatsApp"
+                        className="p-1.5 text-teal-600 bg-teal-50 hover:bg-teal-100 rounded transition-colors"
+                        title="Open in WhatsApp"
                     >
                         <MessageSquare className="w-4 h-4" />
                     </a>
@@ -522,8 +844,8 @@ export default function AbandonedCartsPage() {
 
     return (
         <AdminShell title="Abandoned Carts Recovery">
-            <div className="bg-white rounded-xl shadow-sm border p-6">
-                <div className="flex flex-wrap items-center justify-between gap-4 mb-6 pb-4 border-b">
+            <div className="bg-white rounded-xl shadow-sm border p-6 space-y-5">
+                <div className="flex flex-wrap items-center justify-between gap-4 pb-4 border-b">
                     <div className="flex items-center gap-3">
                         <div className="p-2 rounded-lg bg-orange-100 text-orange-600">
                             <ShoppingCart className="w-6 h-6" />
@@ -531,7 +853,7 @@ export default function AbandonedCartsPage() {
                         <div>
                             <h2 className="text-lg font-bold text-gray-900">Abandoned Checkouts</h2>
                             <p className="text-sm text-gray-500">
-                                কাস্টমারের সাথে কথা বলে এখান থেকেই সরাসরি অর্ডার কনফার্ম করে Orders পেইজে পাঠান।
+                                কাস্টমারের সাথে কথা বলে কল স্ট্যাটাস আপডেট করুন এবং সরাসরি Orders পেইজে কনফার্ম করুন।
                             </p>
                         </div>
                     </div>
@@ -566,6 +888,45 @@ export default function AbandonedCartsPage() {
                     </div>
                 </div>
 
+                {/* Filter Tabs */}
+                <div className="flex flex-wrap items-center gap-2">
+                    {[
+                        { key: "ALL", label: `সব (${checkouts.length})` },
+                        {
+                            key: "NEW",
+                            label: `নতুন (${checkouts.filter((c) => (c.callStatus || "NEW") === "NEW").length})`,
+                        },
+                        {
+                            key: "FOLLOW_UP",
+                            label: `ফলো-আপ (${checkouts.filter((c) => c.callStatus === "FOLLOW_UP").length})`,
+                        },
+                        {
+                            key: "CALLED",
+                            label: `কল করা হয়েছে (${checkouts.filter((c) => c.callStatus === "CALLED").length})`,
+                        },
+                        {
+                            key: "NO_ANSWER",
+                            label: `রিসিভ করেনি (${checkouts.filter((c) => c.callStatus === "NO_ANSWER").length})`,
+                        },
+                        {
+                            key: "NO_ADDRESS",
+                            label: `ঠিকানা নেই (${checkouts.filter((c) => !c.address || !c.address.trim()).length})`,
+                        },
+                    ].map((tab) => (
+                        <button
+                            key={tab.key}
+                            onClick={() => setActiveFilter(tab.key)}
+                            className={`px-3 py-1.5 text-xs font-semibold rounded-lg border transition-colors ${
+                                activeFilter === tab.key
+                                    ? "bg-emerald-600 text-white border-emerald-600"
+                                    : "bg-gray-50 text-gray-600 border-gray-200 hover:bg-gray-100"
+                            }`}
+                        >
+                            {tab.label}
+                        </button>
+                    ))}
+                </div>
+
                 {isLoading ? (
                     <div className="flex justify-center flex-col items-center py-20">
                         <Loader2 className="w-8 h-8 animate-spin text-gray-400 mb-4" />
@@ -574,7 +935,7 @@ export default function AbandonedCartsPage() {
                 ) : (
                     <DataTable
                         columns={columns}
-                        data={checkouts}
+                        data={filteredCheckouts}
                         searchKey={["name", "phone", "address"]}
                         onSelectionChange={setSelectedIds}
                     />

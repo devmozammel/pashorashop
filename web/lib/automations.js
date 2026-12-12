@@ -2,6 +2,8 @@
 import { prisma } from "@/lib/prisma";
 import { sendPriceDropEmail, sendRestockEmail, sendAbandonedCartEmail } from "@/lib/email";
 import { formatCurrency } from "@/lib/utils/format";
+import { sendChannelReply } from "@/lib/meta-api";
+import { formatBangladeshiPhone } from "@/lib/steadfast";
 
 export async function createNotification(userId, type, title, message, link) {
     try {
@@ -118,5 +120,44 @@ export async function checkAbandonedCheckouts() {
             });
         }
     }
-    return abandonedOrders.length;
+
+    // 2. Also send automated WhatsApp recovery for AbandonedCheckout drafts (20m - 24h old)
+    let waProcessed = 0;
+    const twentyMinsAgo = new Date(Date.now() - 20 * 60 * 1000);
+    const drafts = await prisma.abandonedCheckout.findMany({
+        where: {
+            recoveryNotifiedAt: null,
+            callStatus: { notIn: ["FAKE", "CALLED"] },
+            updatedAt: {
+                lt: twentyMinsAgo,
+                gt: twentyFourHoursAgo,
+            },
+        },
+        take: 25,
+    });
+
+    for (const draft of drafts) {
+        const cleanPhone = formatBangladeshiPhone(draft.phone);
+        if (!cleanPhone || cleanPhone.length !== 11) continue;
+
+        const waRecipient = `88${cleanPhone}`;
+        const msg = `আসসালামু আলাইকুম ${draft.name || "স্যার/ম্যাম"}! আপনি Pashora Shop (pashorashop.com) থেকে আপনার পছন্দের পণ্যটি (মোট ৳${draft.total || 0}) অর্ডার করার চেষ্টা করছিলেন।\n\nঅর্ডারটি কনফার্ম করতে চাইলে আমাদের রিপ্লাই দিন অথবা কল করুন। ধন্যবাদ!`;
+
+        const res = await sendChannelReply({
+            channel: "WHATSAPP",
+            externalUserId: waRecipient,
+            externalThreadId: waRecipient,
+            message: msg,
+        }).catch(() => ({ ok: false }));
+
+        if (res?.ok) {
+            await prisma.abandonedCheckout.update({
+                where: { id: draft.id },
+                data: { recoveryNotifiedAt: new Date() },
+            });
+            waProcessed++;
+        }
+    }
+
+    return abandonedOrders.length + waProcessed;
 }

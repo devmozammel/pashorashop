@@ -294,7 +294,9 @@ function DashboardSkeleton() {
 }
 
 export default function AdminDashboard() {
-    const [stats, setStats] = useState({ revenue: 0, orders: 0, products: 0, users: 0, todayRevenue: 0, todayOrders: 0 });
+    const [stats, setStats] = useState({ revenue: 0, orders: 0, products: 0, users: 0, todayRevenue: 0, todayOrders: 0, lowStockCount: 0, outOfStockCount: 0 });
+    const [profitSummary, setProfitSummary] = useState(null);
+    const [adBreakdown, setAdBreakdown] = useState([]);
     const [statusCounts, setStatusCounts] = useState({});
     const [salesTrends, setSalesTrends] = useState([]);
     const [lowStockProducts, setLowStockProducts] = useState([]);
@@ -308,6 +310,8 @@ export default function AdminDashboard() {
             const data = await res.json();
             if (data.ok) {
                 setStats(data.data.stats || {});
+                setProfitSummary(data.data.profitSummary || null);
+                setAdBreakdown(data.data.adBreakdown || []);
                 setStatusCounts(data.data.statusCounts || {});
                 setSalesTrends(data.data.salesTrends || []);
                 setLowStockProducts(data.data.lowStockProducts || []);
@@ -571,7 +575,10 @@ export default function AdminDashboard() {
                                     </div>
                                     <div>
                                         <h3 className="text-sm font-bold text-slate-900">স্টক সতর্কতা</h3>
-                                        <p className="text-[11px] text-slate-500">১০ টির কম স্টক রয়েছে</p>
+                                        <p className="text-[11px] text-slate-500">
+                                            {stats.outOfStockCount > 0 ? `${stats.outOfStockCount}টি স্টক শেষ • ` : ""}
+                                            {stats.lowStockCount || 0}টি লো-স্টক (≤৫)
+                                        </p>
                                     </div>
                                 </div>
                                 <Link
@@ -594,11 +601,11 @@ export default function AdminDashboard() {
                                                 <div className="w-20 bg-slate-200 h-1.5 rounded-full overflow-hidden">
                                                     <div 
                                                         className="bg-rose-500 h-full rounded-full" 
-                                                        style={{ width: `${Math.min(100, (prod.stock / 10) * 100)}%` }} 
+                                                        style={{ width: `${Math.min(100, (Math.max(0, prod.stock) / 5) * 100)}%` }} 
                                                     />
                                                 </div>
                                                 <span className="text-[10px] text-rose-600 font-bold tabular-nums">
-                                                    {prod.stock}টি বাকি
+                                                    {prod.stock <= 0 ? "স্টক শেষ (0)" : `${prod.stock}টি বাকি`}
                                                 </span>
                                             </div>
                                         </div>
@@ -621,6 +628,69 @@ export default function AdminDashboard() {
                             </div>
                         </div>
                     </div>
+
+                    {/* 30-Day Net Profit & Ad Source ROI */}
+                    {profitSummary && (
+                        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                            <div className="lg:col-span-2 bg-white rounded-xl border border-slate-200/90 p-5 shadow-xs">
+                                <div className="flex items-center justify-between mb-4">
+                                    <div>
+                                        <h3 className="text-sm font-bold text-slate-900">৩০ দিনের নেট প্রফিট সারসংক্ষেপ</h3>
+                                        <p className="text-xs text-slate-500">
+                                            ডেলিভার্ড অর্ডার ({profitSummary.deliveredCount30d}টি) থেকে পণ্যের ক্রয়মূল্য, ডেলিভারি চার্জ ও রিটার্ন লস বাদ দিয়ে হিসাব
+                                        </p>
+                                    </div>
+                                    <span className={`px-2.5 py-1 rounded-full text-xs font-bold border ${
+                                        profitSummary.netProfit30d >= 0
+                                            ? "bg-emerald-50 text-emerald-700 border-emerald-200"
+                                            : "bg-rose-50 text-rose-700 border-rose-200"
+                                    }`}>
+                                        মার্জিন: {profitSummary.netMargin30d}%
+                                    </span>
+                                </div>
+                                <div className="grid grid-cols-2 sm:grid-cols-5 gap-3 text-xs">
+                                    <div className="p-3 rounded-lg bg-slate-50 border border-slate-100">
+                                        <p className="text-slate-500">মোট বিক্রি</p>
+                                        <p className="font-bold text-slate-900 text-sm mt-1 tabular-nums">{formatCurrency(profitSummary.revenue30d)}</p>
+                                    </div>
+                                    <div className="p-3 rounded-lg bg-slate-50 border border-slate-100">
+                                        <p className="text-slate-500">ক্রয়মূল্য (COGS)</p>
+                                        <p className="font-bold text-slate-900 text-sm mt-1 tabular-nums">{formatCurrency(profitSummary.cogs30d)}</p>
+                                    </div>
+                                    <div className="p-3 rounded-lg bg-slate-50 border border-slate-100">
+                                        <p className="text-slate-500">ডেলিভারি ফি</p>
+                                        <p className="font-bold text-slate-900 text-sm mt-1 tabular-nums">{formatCurrency(profitSummary.deliveryFees30d)}</p>
+                                    </div>
+                                    <div className="p-3 rounded-lg bg-rose-50/60 border border-rose-100">
+                                        <p className="text-rose-600">রিটার্ন লস ({profitSummary.returnedCount30d})</p>
+                                        <p className="font-bold text-rose-700 text-sm mt-1 tabular-nums">{formatCurrency(profitSummary.returnLoss30d)}</p>
+                                    </div>
+                                    <div className="p-3 rounded-lg bg-emerald-50 border border-emerald-200">
+                                        <p className="text-emerald-700 font-semibold">নেট প্রফিট</p>
+                                        <p className="font-black text-emerald-800 text-sm mt-1 tabular-nums">{formatCurrency(profitSummary.netProfit30d)}</p>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div className="bg-white rounded-xl border border-slate-200/90 p-5 shadow-xs">
+                                <h3 className="text-sm font-bold text-slate-900 mb-1">অর্ডার সোর্স (৩০ দিন)</h3>
+                                <p className="text-xs text-slate-500 mb-3">চ্যানেল ও অ্যাড অনুযায়ী বিক্রি</p>
+                                <div className="space-y-2">
+                                    {adBreakdown.length > 0 ? adBreakdown.map((item) => (
+                                        <div key={item.source} className="flex items-center justify-between p-2.5 rounded-lg bg-slate-50 border border-slate-100 text-xs">
+                                            <div>
+                                                <span className="font-bold text-slate-800">{item.source}</span>
+                                                <span className="ml-2 text-slate-500">({item.orders} অর্ডার)</span>
+                                            </div>
+                                            <span className="font-bold text-emerald-700 tabular-nums">{formatCurrency(item.revenue)}</span>
+                                        </div>
+                                    )) : (
+                                        <p className="text-xs text-slate-400 py-4 text-center">কোনো ডেটা পাওয়া যায়নি</p>
+                                    )}
+                                </div>
+                            </div>
+                        </div>
+                    )}
                 </div>
             )}
         </AdminShell>

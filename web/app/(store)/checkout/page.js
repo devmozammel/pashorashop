@@ -68,6 +68,25 @@ export default function CheckoutPage() {
 
         // Mark as hydrated after first render — Zustand has loaded from localStorage by now
         setHasHydrated(true);
+
+        // Show friendly message if redirected back from payment gateway
+        try {
+            const params = new URLSearchParams(window.location.search);
+            const paymentErr = params.get("payment_error");
+            if (paymentErr) {
+                const msgMap = {
+                    cancelled: "অনলাইন পেমেন্ট বাতিল করা হয়েছে। আপনি চাইলে নিচ থেকে ক্যাশ অন ডেলিভারি (COD) দিয়ে অর্ডার করতে পারেন।",
+                    gateway_failed: "অনলাইন পেমেন্ট সম্পন্ন হয়নি। অনুগ্রহ করে আবার চেষ্টা করুন অথবা ক্যাশ অন ডেলিভারি (COD) বেছে নিন।",
+                    amount_mismatch: "পেমেন্টের পরিমাণ অর্ডারের সাথে মেলেনি। অনুগ্রহ করে সহায়তার জন্য যোগাযোগ করুন।",
+                    missing_invoice: "পেমেন্ট তথ্য পাওয়া যায়নি। অনুগ্রহ করে আবার চেষ্টা করুন।",
+                    order_not_found: "অর্ডারটি খুঁজে পাওয়া যায়নি। অনুগ্রহ করে আবার চেষ্টা করুন।",
+                    server: "পেমেন্ট ভেরিফিকেশনে সমস্যা হয়েছে। অনুগ্রহ করে আবার চেষ্টা করুন।"
+                };
+                const msg = msgMap[paymentErr] || "পেমেন্ট সম্পন্ন হয়নি। অনুগ্রহ করে আবার চেষ্টা করুন।";
+                setError(msg);
+                toast.error(msg);
+            }
+        } catch {}
     }, []);
 
     // Track Facebook Pixel InitiateCheckout event
@@ -112,16 +131,15 @@ export default function CheckoutPage() {
         if (userData) {
             setFormData(prev => ({
                 ...prev,
+                fullName: prev.fullName || userData.name || "",
                 firstName: userData.name?.split(" ")[0] || prev.firstName,
                 lastName: userData.name?.split(" ").slice(1).join(" ") || prev.lastName,
-                // phone: userData.phone || prev.phone, // If phone is added to user model later
             }));
         }
     }, [userData]);
 
-    // ... existing useEffect for settings
-
     const [formData, setFormData] = useState({
+        fullName: "",
         firstName: "",
         lastName: "",
         phone: "",
@@ -135,7 +153,8 @@ export default function CheckoutPage() {
     useEffect(() => {
         if (isRedirecting) return;
         if (!items || items.length === 0) return;
-        if (!formData.phone || (!formData.firstName && !formData.lastName)) return;
+        const resolvedName = (formData.fullName || `${formData.firstName} ${formData.lastName}`).trim();
+        if (!formData.phone || !resolvedName) return;
 
         let draftId = localStorage.getItem("draft_checkout_id");
         if (!draftId) {
@@ -147,7 +166,7 @@ export default function CheckoutPage() {
             try {
                 const draftPayload = {
                     id: draftId,
-                    name: `${formData.firstName} ${formData.lastName}`.trim(),
+                    name: resolvedName,
                     phone: formData.phone,
                     address: formData.address,
                     city: formData.city || (formData.shippingArea === "inside" ? "Dhaka" : "Outside Dhaka"),
@@ -174,7 +193,7 @@ export default function CheckoutPage() {
         }, 1500);
 
         return () => clearTimeout(debounceTimer);
-    }, [formData.phone, formData.firstName, formData.lastName, formData.address, formData.city, formData.shippingArea, items, settings, isRedirecting]);
+    }, [formData.phone, formData.fullName, formData.firstName, formData.lastName, formData.address, formData.city, formData.shippingArea, items, settings, isRedirecting]);
 
     const shippingCost = formData.shippingArea === "inside"
         ? (Number(settings.shipping_fee_inside) || 70)
@@ -295,6 +314,38 @@ export default function CheckoutPage() {
 
     const handleSubmit = async (e) => {
         e.preventDefault();
+        if (loading || isRedirecting) return;
+
+        // Normalize & validate phone
+        let cleanPhone = (formData.phone || "").replace(/\D/g, "");
+        if (cleanPhone.startsWith("880") && cleanPhone.length >= 13) cleanPhone = "0" + cleanPhone.slice(3);
+        else if (cleanPhone.startsWith("88") && cleanPhone.length >= 12) cleanPhone = "0" + cleanPhone.slice(2);
+        else if (cleanPhone.length === 10 && cleanPhone.startsWith("1")) cleanPhone = "0" + cleanPhone;
+
+        if (!/^01[3-9]\d{8}$/.test(cleanPhone)) {
+            const msg = "অনুগ্রহ করে সঠিক ১১-সংখ্যার মোবাইল নম্বর দিন (যেমন: 017XXXXXXXX)।";
+            setError(msg);
+            toast.error(msg);
+            return;
+        }
+
+        const resolvedFullName = (formData.fullName || `${formData.firstName} ${formData.lastName}`).trim();
+        if (!resolvedFullName) {
+            const msg = "অনুগ্রহ করে আপনার নাম লিখুন।";
+            setError(msg);
+            toast.error(msg);
+            return;
+        }
+        const nameParts = resolvedFullName.split(/\s+/);
+        const firstName = nameParts[0];
+        const lastName = nameParts.slice(1).join(" ");
+
+        if (formData.shippingArea === "outside" && !formData.city) {
+            const msg = "অনুগ্রহ করে আপনার জেলা (District) নির্বাচন করুন।";
+            setError(msg);
+            toast.error(msg);
+            return;
+        }
 
         setLoading(true);
         setError("");
@@ -307,8 +358,13 @@ export default function CheckoutPage() {
                 body: JSON.stringify({
                     items,
                     customer: {
-                        ...formData,
-                        city: formData.city || (formData.shippingArea === "inside" ? "Dhaka" : "Outside Dhaka")
+                        firstName,
+                        lastName,
+                        phone: cleanPhone,
+                        address: formData.address.trim(),
+                        city: formData.city || (formData.shippingArea === "inside" ? "Dhaka" : "Outside Dhaka"),
+                        shippingArea: formData.shippingArea,
+                        paymentMethod: formData.paymentMethod
                     },
                     shippingCost,
                     couponCode: appliedCoupon ? appliedCoupon.code : null,
@@ -415,53 +471,41 @@ export default function CheckoutPage() {
                             </div>
 
                             <form id="checkout-form" onSubmit={handleSubmit} className="space-y-5">
-                                <div className="grid grid-cols-2 gap-4">
-                                    <div className="space-y-1.5">
-                                        <label className="block text-xs font-semibold text-gray-500 uppercase tracking-wider">First Name</label>
-                                        <input
-                                            required
-                                            name="firstName"
-                                            value={formData.firstName}
-                                            onChange={handleChange}
-                                            placeholder="John"
-                                            className="w-full h-11 px-3.5 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-black/20 focus:border-black transition-all bg-gray-50 focus:bg-white"
-                                        />
-                                    </div>
-                                    <div className="space-y-1.5">
-                                        <label className="block text-xs font-semibold text-gray-500 uppercase tracking-wider">Last Name</label>
-                                        <input
-                                            required
-                                            name="lastName"
-                                            value={formData.lastName}
-                                            onChange={handleChange}
-                                            placeholder="Doe"
-                                            className="w-full h-11 px-3.5 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-black/20 focus:border-black transition-all bg-gray-50 focus:bg-white"
-                                        />
-                                    </div>
+                                <div className="space-y-1.5">
+                                    <label className="block text-xs font-semibold text-gray-600 uppercase tracking-wider">আপনার নাম (Full Name) *</label>
+                                    <input
+                                        required
+                                        name="fullName"
+                                        value={formData.fullName}
+                                        onChange={handleChange}
+                                        placeholder="যেমন: মোঃ রহিম উদ্দিন"
+                                        className="w-full h-11 px-3.5 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-black/20 focus:border-black transition-all bg-gray-50 focus:bg-white"
+                                    />
                                 </div>
 
                                 <div className="space-y-1.5">
-                                    <label className="block text-xs font-semibold text-gray-500 uppercase tracking-wider">Phone Number</label>
+                                    <label className="block text-xs font-semibold text-gray-600 uppercase tracking-wider">মোবাইল নম্বর (Phone Number) *</label>
                                     <input
                                         required
                                         type="tel"
+                                        inputMode="tel"
                                         name="phone"
                                         value={formData.phone}
                                         onChange={handleChange}
-                                        placeholder="01XXXXXXXXX"
+                                        placeholder="017XXXXXXXX"
                                         className="w-full h-11 px-3.5 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-black/20 focus:border-black transition-all bg-gray-50 focus:bg-white"
                                     />
                                 </div>
 
                                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                                     <div className="space-y-1.5 md:col-span-2">
-                                        <label className="block text-xs font-semibold text-gray-500 uppercase tracking-wider">Full Address</label>
+                                        <label className="block text-xs font-semibold text-gray-600 uppercase tracking-wider">সম্পূর্ণ ঠিকানা (Full Address) *</label>
                                         <textarea
                                             required
                                             name="address"
                                             value={formData.address}
                                             onChange={handleChange}
-                                            placeholder="House #, Road #, Area..."
+                                            placeholder="বাসা নং, রোড নং, এলাকা, থানা..."
                                             rows="3"
                                             className="w-full px-3.5 py-3 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-black/20 focus:border-black transition-all bg-gray-50 focus:bg-white resize-none"
                                         />
@@ -794,6 +838,28 @@ export default function CheckoutPage() {
                             </div>
                         </div>
                     </div>
+                </div>
+            </div>
+
+            {/* Mobile Sticky Place Order Bar */}
+            <div className="lg:hidden fixed bottom-0 left-0 right-0 z-40 bg-white border-t border-gray-200 px-4 py-3 shadow-[0_-4px_20px_rgba(0,0,0,0.08)]">
+                <div className="flex items-center justify-between gap-3 max-w-lg mx-auto">
+                    <div>
+                        <p className="text-[11px] text-gray-500 font-medium">সর্বমোট বিল</p>
+                        <p className="text-base font-black text-gray-900">{formatPrice(total)}</p>
+                    </div>
+                    <button
+                        type="submit"
+                        form="checkout-form"
+                        disabled={loading}
+                        className="flex-1 max-w-[230px] h-12 bg-black text-white font-bold text-sm rounded-xl hover:bg-gray-900 transition-all disabled:opacity-60 shadow-md px-4"
+                    >
+                        {loading ? "অর্ডার হচ্ছে..." : (
+                            (requiresAdvance && formData.paymentMethod === "COD")
+                                ? `অ্যাডভান্স ${formatPrice(advanceAmount)}`
+                                : "অর্ডার কনফার্ম করুন"
+                        )}
+                    </button>
                 </div>
             </div>
         </div>

@@ -4,7 +4,7 @@ import { apiError } from "@/lib/error-handler";
 import { requireAdmin, unauthorizedResponse } from "@/lib/require-admin";
 import { createAuditLog } from "@/lib/audit";
 import { batchGetCustomerScores } from "@/lib/customer-scoring";
-import { formatBangladeshiPhone } from "@/lib/steadfast";
+import { formatBangladeshiPhone, getCachedSteadfastFraud } from "@/lib/steadfast";
 
 
 export const dynamic = "force-dynamic";
@@ -60,6 +60,7 @@ export async function GET(req) {
                     city: true,
                     address: true,
                     deliveryArea: true,
+                    shippingAddress: true,
                     isAbnormal: true,
                     _count: {
                         select: { items: true }
@@ -75,9 +76,13 @@ export async function GET(req) {
 
         const enrichedOrders = orders.map(order => {
             const clean = formatBangladeshiPhone(order.phone);
+            const { shippingAddress, ...restOrder } = order;
+            const dbFraud = shippingAddress && typeof shippingAddress === "object" ? shippingAddress.steadfastFraud : null;
+            const cachedFraud = dbFraud || getCachedSteadfastFraud(order.phone) || null;
             return {
-                ...order,
-                customerScore: scoresMap[clean] || null
+                ...restOrder,
+                customerScore: scoresMap[clean] || null,
+                steadfastFraud: cachedFraud
             };
         });
 

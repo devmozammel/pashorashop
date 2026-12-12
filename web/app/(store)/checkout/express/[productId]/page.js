@@ -5,6 +5,7 @@ import Image from "next/image";
 import { formatCurrency } from "@/lib/utils/format";
 import { Loader2, Lock, MapPin, Truck, Coins, CreditCard } from "lucide-react";
 import { useRouter } from "next/navigation";
+import { toast } from "sonner";
 
 const BANGLADESH_DISTRICTS = [
     "Bagerhat", "Bandarban", "Barguna", "Barisal", "Bhola", "Bogra", "Brahmanbaria", "Chandpur", "Chittagong", "Chuadanga", "Comilla", "Cox's Bazar", "Dhaka", "Dinajpur", "Faridpur", "Feni", "Gaibandha", "Gazipur", "Gopalganj", "Habiganj", "Jamalpur", "Jessore", "Jhalokati", "Jhenaidah", "Joypurhat", "Khagrachhari", "Khulna", "Kishoreganj", "Kurigram", "Kushtia", "Lakshmipur", "Lalmonirhat", "Madaripur", "Magura", "Manikganj", "Meherpur", "Maulvibazar", "Munshiganj", "Mymensingh", "Naogaon", "Narail", "Narayanganj", "Narsingdi", "Natore", "Nawabganj", "Netrokona", "Nilphamari", "Noakhali", "Pabna", "Panchagarh", "Patuakhali", "Pirojpur", "Rajbari", "Rajshahi", "Rangamati", "Rangpur", "Satkhira", "Shariatpur", "Sherpur", "Sirajganj", "Sunamganj", "Sylhet", "Tangail", "Thakurgaon"
@@ -119,12 +120,24 @@ export default function ExpressCheckout({ params }) {
 
     const handleSubmit = async (e) => {
         e.preventDefault();
+        if (submitting) return;
+
+        let cleanPhone = (form.phone || "").replace(/\D/g, "");
+        if (cleanPhone.startsWith("880") && cleanPhone.length >= 13) cleanPhone = "0" + cleanPhone.slice(3);
+        else if (cleanPhone.startsWith("88") && cleanPhone.length >= 12) cleanPhone = "0" + cleanPhone.slice(2);
+        else if (cleanPhone.length === 10 && cleanPhone.startsWith("1")) cleanPhone = "0" + cleanPhone;
+
+        if (!/^01[3-9]\d{8}$/.test(cleanPhone)) {
+            toast.error("অনুগ্রহ করে সঠিক ১১-সংখ্যার মোবাইল নম্বর দিন (যেমন: 017XXXXXXXX)।");
+            return;
+        }
+
         setSubmitting(true);
 
         if (optionKeys.length > 0) {
             const missing = optionKeys.filter(key => !selections[key]);
             if (missing.length > 0) {
-                alert(`দয়া করে ${missing.join(", ")} সিলেক্ট করুন (Please select ${missing.join(", ")})`);
+                toast.error(`দয়া করে ${missing.join(", ")} সিলেক্ট করুন`);
                 setSubmitting(false);
                 return;
             }
@@ -169,9 +182,9 @@ export default function ExpressCheckout({ params }) {
                 customer: {
                     firstName,
                     lastName,
-                    phone: form.phone,
+                    phone: cleanPhone,
                     address: form.address,
-                    city: form.city,
+                    city: form.city || (form.shippingArea === "inside" ? "Dhaka" : "Outside Dhaka"),
                     shippingArea: form.shippingArea,
                     paymentMethod: form.paymentMethod
                 },
@@ -197,11 +210,11 @@ export default function ExpressCheckout({ params }) {
                 }
             } else {
                 const errData = await res.json();
-                alert(errData.error || "Failed to place order. Please try again.");
+                toast.error(errData.error || "অর্ডার প্লেস করতে সমস্যা হয়েছে। আবার চেষ্টা করুন।");
             }
         } catch (error) {
             console.error(error);
-            alert("An error occurred. Please try again.");
+            toast.error("একটি সমস্যা হয়েছে। অনুগ্রহ করে আবার চেষ্টা করুন।");
         } finally {
             setSubmitting(false);
         }

@@ -32,12 +32,17 @@ export async function GET(req) {
         // 4. Total Users Count
         const totalUsers = await prisma.user.count();
 
-        // 5. Low Stock Products
-        const lowStockProductsRaw = await prisma.product.findMany({
-            where: { stock: { lt: 10 }, isActive: true },
-            take: 5,
-            orderBy: { stock: 'asc' }
-        });
+        // 5. Low Stock & Out of Stock Products (threshold <= 5)
+        const [lowStockProductsRaw, lowStockCount, outOfStockCount] = await Promise.all([
+            prisma.product.findMany({
+                where: { stock: { lte: 5 }, isActive: true },
+                take: 8,
+                orderBy: { stock: 'asc' },
+                select: { id: true, name: true, slug: true, stock: true, price: true }
+            }),
+            prisma.product.count({ where: { stock: { gt: 0, lte: 5 }, isActive: true } }),
+            prisma.product.count({ where: { stock: { lte: 0 }, isActive: true } }),
+        ]);
 
         // 6. Recent Orders
         const recentOrdersRaw = await prisma.order.findMany({
@@ -133,6 +138,68 @@ export async function GET(req) {
             };
         });
 
+        // 10. 30-Day Net Profit & Ad ROI Summary
+        const thirtyDaysAgo = new Date();
+        thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
+
+        const [delivered30d, cancelledShipped30d, adOrders30d] = await Promise.all([
+            prisma.order.findMany({
+                where: { status: 'DELIVERED', createdAt: { gte: thirtyDaysAgo } },
+                select: {
+                    total: true,
+                    subtotal: true,
+                    deliveryFee: true,
+                    discount: true,
+                    items: {
+                        select: {
+                            quantity: true,
+                            product: { select: { costPrice: true } }
+                        }
+                    }
+                }
+            }),
+            prisma.order.findMany({
+                where: {
+                    status: 'CANCELLED',
+                    trackingNumber: { not: null },
+                    createdAt: { gte: thirtyDaysAgo }
+                },
+                select: { deliveryFee: true }
+            }),
+            prisma.order.groupBy({
+                by: ['adSource'],
+                where: {
+                    createdAt: { gte: thirtyDaysAgo },
+                    status: { not: 'CANCELLED' }
+                },
+                _count: { id: true },
+                _sum: { total: true }
+            }),
+        ]);
+
+        let revenue30d = 0;
+        let cogs30d = 0;
+        let deliveryFees30d = 0;
+        for (const ord of delivered30d) {
+            revenue30d += Number(ord.total || 0);
+            deliveryFees30d += Number(ord.deliveryFee || 0);
+            for (const item of ord.items || []) {
+                cogs30d += Number(item.product?.costPrice || 0) * Number(item.quantity || 1);
+            }
+        }
+        const returnLoss30d = cancelledShipped30d.reduce(
+            (sum, o) => sum + Number(o.deliveryFee || 0),
+            0
+        );
+        const netProfit30d = revenue30d - cogs30d - deliveryFees30d - returnLoss30d;
+        const netMargin30d = revenue30d > 0 ? Math.round((netProfit30d / revenue30d) * 100) : 0;
+
+        const adBreakdown = adOrders30d.map((row) => ({
+            source: row.adSource || "DIRECT / WEB",
+            orders: row._count.id,
+            revenue: Number(row._sum.total || 0),
+        })).sort((a, b) => b.revenue - a.revenue);
+
         const data = {
             stats: {
                 revenue: totalRevenue,
@@ -140,8 +207,21 @@ export async function GET(req) {
                 products: activeProducts,
                 users: totalUsers,
                 todayRevenue,
-                todayOrders: todayOrdersCount
+                todayOrders: todayOrdersCount,
+                lowStockCount,
+                outOfStockCount,
             },
+            profitSummary: {
+                revenue30d,
+                cogs30d,
+                deliveryFees30d,
+                returnLoss30d,
+                netProfit30d,
+                netMargin30d,
+                deliveredCount30d: delivered30d.length,
+                returnedCount30d: cancelledShipped30d.length,
+            },
+            adBreakdown,
             statusCounts,
             salesTrends,
             lowStockProducts: serializePrisma(lowStockProductsRaw),

@@ -579,7 +579,7 @@ export default function OrderDetailsPage({ params }) {
                                                 <div className="bg-slate-50 rounded-xl p-3.5 border border-slate-200 space-y-3">
                                                     <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
                                                         <div className="bg-white p-2.5 rounded-lg border shadow-xs">
-                                                            <span className="text-[11px] text-gray-500 block">Steadfast ডেলিভারি রেট</span>
+                                                            <span className="text-[11px] text-gray-500 block">প্রোডাক্ট নিয়েছে (ডেলিভারি)</span>
                                                             <div className="flex items-baseline gap-1 mt-0.5">
                                                                 <span className={`text-lg font-black ${
                                                                     (order.steadfastFraud.deliveryRatio ?? 0) >= 80 ? "text-emerald-600" :
@@ -591,7 +591,7 @@ export default function OrderDetailsPage({ params }) {
                                                         </div>
 
                                                         <div className="bg-white p-2.5 rounded-lg border shadow-xs">
-                                                            <span className="text-[11px] text-gray-500 block">Steadfast রিটার্ন রেট</span>
+                                                            <span className="text-[11px] text-gray-500 block">প্রোডাক্ট নেয়নি (রিটার্ন)</span>
                                                             <div className="flex items-baseline gap-1 mt-0.5">
                                                                 <span className={`text-lg font-black ${
                                                                     (order.steadfastFraud.returnRatio ?? 0) > 40 ? "text-rose-600" :
@@ -627,8 +627,8 @@ export default function OrderDetailsPage({ params }) {
                                                     {order.steadfastFraud.deliveryRatio !== null && (
                                                         <div>
                                                             <div className="flex justify-between text-[11px] font-medium text-gray-600 mb-1">
-                                                                <span>সাকসেস ডেলিভারি: {order.steadfastFraud.deliveryRatio}%</span>
-                                                                <span>ক্যানসেল/রিটার্ন: {order.steadfastFraud.returnRatio}%</span>
+                                                                <span>প্রোডাক্ট নিয়েছে (ডেলিভারি): {order.steadfastFraud.deliveryRatio}%</span>
+                                                                <span>প্রোডাক্ট নেয়নি (রিটার্ন/ক্যানসেল): {order.steadfastFraud.returnRatio}%</span>
                                                             </div>
                                                             <div className="w-full bg-gray-200 rounded-full h-2 overflow-hidden flex">
                                                                 <div 

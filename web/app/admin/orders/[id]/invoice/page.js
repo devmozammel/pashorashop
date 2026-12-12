@@ -34,8 +34,8 @@ export default function InvoicePage({ params }) {
 
     if (!order) return <div className="p-8">Loading Invoice...</div>;
 
-    const shipping = order.shippingCost || 0;
-    const total = (order.subtotal || 0) + shipping;
+    const shipping = order.deliveryFee ?? order.shippingCost ?? 0;
+    const total = order.total ?? ((order.subtotal || 0) + shipping - (order.discount || 0));
 
     const address = typeof order.shippingAddress === 'string' 
         ? JSON.parse(order.shippingAddress) 
@@ -65,10 +65,10 @@ export default function InvoicePage({ params }) {
                         <h3 className="text-[10px] font-black text-gray-400 uppercase tracking-widest mb-2 px-1">Delivery Details</h3>
                         <div className="text-gray-900 bg-gray-50/50 p-4 rounded-xl border border-gray-100">
                             <p className="font-bold text-lg">{order.customerName}</p>
-                            <p className="font-medium text-blue-600">{order.customerPhone}</p>
+                            <p className="font-medium text-blue-600">{order.phone || order.customerPhone}</p>
                             <div className="mt-2 text-sm text-gray-600 space-y-0.5">
-                                <p>{address.street}</p>
-                                <p>{address.city}{address.zip ? `, ${address.zip}` : ''}</p>
+                                <p>{order.address || address.street}</p>
+                                <p>{order.city || address.city}{address.zip ? `, ${address.zip}` : ''}</p>
                             </div>
                         </div>
                     </div>

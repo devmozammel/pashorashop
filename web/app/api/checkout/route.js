@@ -58,36 +58,51 @@ export async function POST(req) {
         const body = await req.json();
         const { items, customer, shippingCost, couponCode, affiliateCode, draftId } = checkoutSchema.parse(body);
 
+        if (!items || items.length === 0) {
+            return NextResponse.json(
+                { error: "আপনার কার্টে কোনো প্রোডাক্ট নেই। অনুগ্রহ করে প্রোডাক্ট যোগ করুন।" },
+                { status: 400 }
+            );
+        }
+
+        // --- 📱 PHONE NORMALIZATION & VALIDATION ---
+        const cleanPhone = formatBangladeshiPhone(customer.phone);
+        if (!cleanPhone || cleanPhone.length !== 11 || !/^01[3-9]\d{8}$/.test(cleanPhone)) {
+            return NextResponse.json(
+                { error: "অনুগ্রহ করে সঠিক ১১-সংখ্যার মোবাইল নম্বর দিন (যেমন: 017XXXXXXXX)।" },
+                { status: 400 }
+            );
+        }
+
+        const phoneCandidates = Array.from(
+            new Set(
+                [
+                    customer.phone?.trim(),
+                    cleanPhone,
+                    `+88${cleanPhone}`,
+                    `88${cleanPhone}`,
+                ].filter(Boolean)
+            )
+        );
+
         // --- SECURITY CHECK: Blacklist ---
+        const blacklistOr = [{ phone: { in: phoneCandidates } }];
+        if (ip && ip !== "127.0.0.1" && ip !== "::1") {
+            blacklistOr.push({ ip });
+        }
         const blacklisted = await prisma.blacklist.findFirst({
-            where: {
-                OR: [
-                    { phone: customer.phone },
-                    { ip: ip }
-                ]
-            }
+            where: { OR: blacklistOr }
         });
 
         if (blacklisted) {
             return NextResponse.json({
-                error: "Your order could not be processed due to a security restriction (B-01). Please contact support."
+                error: "নিরাপত্তাজনিত কারণে আপনার অর্ডারটি গ্রহণ করা সম্ভব হয়নি। সহায়তার জন্য আমাদের সাথে যোগাযোগ করুন।"
             }, { status: 403 });
         }
         // ---------------------------------
 
         // --- 🔒 DUPLICATE ORDER PREVENTION (10 MINUTES) ---
         const fullCustomerName = `${customer.firstName} ${customer.lastName || ""}`.trim();
-        const cleanPhone = formatBangladeshiPhone(customer.phone);
-        const phoneCandidates = Array.from(
-            new Set(
-                [
-                    customer.phone?.trim(),
-                    cleanPhone,
-                    cleanPhone ? `+88${cleanPhone}` : null,
-                    cleanPhone ? `88${cleanPhone}` : null,
-                ].filter(Boolean)
-            )
-        );
         const tenMinutesAgo = new Date(Date.now() - 10 * 60 * 1000);
         const recentOrders = await prisma.order.findMany({
             where: {
@@ -95,9 +110,7 @@ export async function POST(req) {
                 status: { not: "CANCELLED" },
                 OR: [
                     { phone: { in: phoneCandidates } },
-                    ...(cleanPhone && cleanPhone.length === 11
-                        ? [{ phone: { endsWith: cleanPhone.slice(-10) } }]
-                        : []),
+                    { phone: { endsWith: cleanPhone.slice(-10) } },
                 ],
             },
             select: {
@@ -169,21 +182,14 @@ export async function POST(req) {
 
             // 1. Calculate Subtotal & Validate Stock
             for (const item of items) {
-                let product = await tx.product.findUnique({
+                const product = await tx.product.findUnique({
                     where: { id: item.product.id },
                     include: { variants: true }
                 });
 
                 if (!product) {
-                    product = await tx.product.findFirst({
-                        where: { isActive: true },
-                        include: { variants: true }
-                    }) || await tx.product.findFirst({
-                        include: { variants: true }
-                    });
+                    throw new Error(`দুঃখিত, "${item.product.name}" প্রোডাক্টটি পাওয়া যায়নি। কার্ট থেকে সরিয়ে আবার চেষ্টা করুন।`);
                 }
-
-                if (!product) throw new Error(`Product "${item.product.name}" not found`);
 
                 let unitPrice = product.salePrice ?? product.price;
 
@@ -302,16 +308,16 @@ export async function POST(req) {
                 advancePayment: totalAdvanceRequired,
                 deliveryArea: customer.shippingArea,
                 deliveryFee: validatedShippingCost,
-                customerName: `${customer.firstName} ${customer.lastName}`.trim(),
-                phone: customer.phone,
+                customerName: `${customer.firstName} ${customer.lastName || ""}`.trim(),
+                phone: cleanPhone,
                 address: customer.address,
                 city: customer.city,
                 shippingAddress: {
                     address: customer.address,
                     city: customer.city,
                     firstName: customer.firstName,
-                    lastName: customer.lastName,
-                    phone: customer.phone,
+                    lastName: customer.lastName || "",
+                    phone: cleanPhone,
                     shippingArea: customer.shippingArea
                 },
                 items: {
@@ -408,47 +414,89 @@ export async function POST(req) {
 
         let paymentUrl = null;
         if (customer.paymentMethod === "ONLINE" || customer.paymentMethod === "CARD" || order.advancePayment > 0) {
-            const baseURL = decrypt(process.env.PAYMENT_BASE_URL);
-            const apiKEY = decrypt(process.env.PAYMENT_API_KEY);
+            try {
+                const baseURL = decrypt(process.env.PAYMENT_BASE_URL);
+                const apiKEY = decrypt(process.env.PAYMENT_API_KEY);
 
-            const protocol = req.headers.get("x-forwarded-proto") || "http";
-            const host = req.headers.get("host");
-            const appUrl = `${protocol}://${host}`;
+                if (!baseURL || !apiKEY) {
+                    throw new Error("Payment gateway is not configured.");
+                }
 
-            // If COD but pre-order, pay only advance amount. Else pay full.
-            const paymentAmount = customer.paymentMethod === "COD" ? order.advancePayment : order.total;
+                const protocol = req.headers.get("x-forwarded-proto") || "http";
+                const host = req.headers.get("host");
+                const appUrl = `${protocol}://${host}`;
 
-            const payload = {
-                full_name: order.customerName,
-                email: customerEmail,
-                amount: paymentAmount.toString(),
-                metadata: {
-                    order_id: order.id,
-                    order_number: order.orderNumber,
-                    user_id: confirmedUserId || 'guest'
-                },
-                redirect_url: `${appUrl}/api/payment/verify`,
-                return_type: 'GET', // Matches documentation success flow
-                cancel_url: `${appUrl}/checkout`,
-                webhook_url: `${appUrl}/api/payment/webhook`
-            };
+                // If COD but pre-order, pay only advance amount. Else pay full.
+                const paymentAmount = customer.paymentMethod === "COD" ? order.advancePayment : order.total;
 
-            const upRes = await fetch(`${baseURL}/checkout-v2`, {
-                method: 'POST',
-                headers: {
-                    'RT-UDDOKTAPAY-API-KEY': apiKEY,
-                    'Content-Type': 'application/json',
-                    'Accept': 'application/json'
-                },
-                body: JSON.stringify(payload)
-            });
+                const payload = {
+                    full_name: order.customerName,
+                    email: customerEmail,
+                    amount: paymentAmount.toString(),
+                    metadata: {
+                        order_id: order.id,
+                        order_number: order.orderNumber,
+                        user_id: confirmedUserId || 'guest'
+                    },
+                    redirect_url: `${appUrl}/api/payment/verify`,
+                    return_type: 'GET',
+                    cancel_url: `${appUrl}/checkout?payment_error=cancelled`,
+                    webhook_url: `${appUrl}/api/payment/webhook`
+                };
 
-            const upData = await upRes.json();
-            if (upData.status && upData.payment_url) {
-                paymentUrl = upData.payment_url;
-            } else {
-                console.error("UddoktaPay Error:", upData);
-                throw new Error("Failed to initialize payment gateway. Please try again.");
+                const controller = new AbortController();
+                const timeoutId = setTimeout(() => controller.abort(), 15000);
+                const upRes = await fetch(`${baseURL}/checkout-v2`, {
+                    method: 'POST',
+                    headers: {
+                        'RT-UDDOKTAPAY-API-KEY': apiKEY,
+                        'Content-Type': 'application/json',
+                        'Accept': 'application/json'
+                    },
+                    body: JSON.stringify(payload),
+                    signal: controller.signal
+                });
+                clearTimeout(timeoutId);
+
+                const upData = await upRes.json();
+                if (upData.status && upData.payment_url) {
+                    paymentUrl = upData.payment_url;
+                } else {
+                    console.error("UddoktaPay Error:", upData);
+                    throw new Error("পেমেন্ট গেটওয়ে চালু করা যায়নি। অনুগ্রহ করে আবার চেষ্টা করুন অথবা ক্যাশ অন ডেলিভারি (COD) বেছে নিন।");
+                }
+            } catch (gatewayErr) {
+                // Rollback orphan abnormal order & restore stock so failed gateway init never pollutes Abnormal Orders
+                try {
+                    const orderWithItems = await prisma.order.findUnique({
+                        where: { id: order.id },
+                        include: { items: true }
+                    });
+                    if (orderWithItems) {
+                        await prisma.$transaction(async (tx) => {
+                            for (const oi of orderWithItems.items) {
+                                if (oi.variantId) {
+                                    await tx.productVariant.update({
+                                        where: { id: oi.variantId },
+                                        data: { stock: { increment: oi.quantity } }
+                                    }).catch(() => {});
+                                } else if (oi.productId) {
+                                    await tx.product.update({
+                                        where: { id: oi.productId },
+                                        data: { stock: { increment: oi.quantity } }
+                                    }).catch(() => {});
+                                }
+                            }
+                            await tx.order.delete({ where: { id: order.id } });
+                        });
+                    }
+                } catch (rollbackErr) {
+                    console.error("Failed to rollback order after payment gateway error:", rollbackErr.message);
+                }
+                return NextResponse.json(
+                    { error: gatewayErr.message || "পেমেন্ট গেটওয়ে সমস্যা। অনুগ্রহ করে ক্যাশ অন ডেলিভারিতে অর্ডার করুন।" },
+                    { status: 502 }
+                );
             }
         }
 

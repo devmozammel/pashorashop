@@ -6,7 +6,7 @@ import {
     Search, Loader2, Eye, Truck, Package, CheckCircle, XCircle, Clock, 
     ChevronLeft, ChevronRight, Plus, RefreshCw, Wallet, ShieldAlert, 
     ShieldCheck, Star, ExternalLink, Send, AlertTriangle, Trash2,
-    Phone, MessageCircle, Copy, Check
+    Phone, MessageCircle, Copy, Check, Printer
 } from "lucide-react";
 import Link from "next/link";
 import { toast } from "sonner";
@@ -23,66 +23,166 @@ const statusColors = {
 };
 
 function CustomerTrustBadge({ score, isAbnormal }) {
-    if (isAbnormal) {
+    const abnormalBadge = isAbnormal ? (
+        <span className="inline-flex items-center gap-1 text-[11px] px-2 py-0.5 rounded-full font-bold bg-rose-50 text-rose-700 border border-rose-200">
+            <ShieldAlert className="w-3 h-3 text-rose-600" />
+            সন্দেহজনক অর্ডার
+        </span>
+    ) : null;
+
+    let scoreBadge = null;
+
+    if (score) {
+        if (score.isBlacklisted) {
+            scoreBadge = (
+                <span className="inline-flex items-center gap-1 text-[11px] px-2 py-0.5 rounded-full font-bold bg-rose-600 text-white animate-pulse">
+                    <ShieldAlert className="w-3 h-3" />
+                    🚫 ব্লকলিস্টেড
+                </span>
+            );
+        } else if (score.riskLevel === "HIGH_RISK") {
+            scoreBadge = (
+                <span className="inline-flex items-center gap-1 text-[11px] px-2 py-0.5 rounded-full font-semibold bg-rose-50 text-rose-700 border border-rose-300" title={`বাতিল: ${score.cancelledOrders}টি, ক্যানসেল রেট: ${score.cancelRate}%`}>
+                    <AlertTriangle className="w-3 h-3 text-rose-600" />
+                    ⚠️ হাই রিস্ক ({score.cancelRate}% বাতিল)
+                </span>
+            );
+        } else if (score.riskLevel === "MODERATE_RISK") {
+            scoreBadge = (
+                <span className="inline-flex items-center gap-1 text-[11px] px-2 py-0.5 rounded-full font-medium bg-amber-50 text-amber-800 border border-amber-300" title={`সফল: ${score.deliveredOrders}, বাতিল: ${score.cancelledOrders}`}>
+                    <AlertTriangle className="w-3 h-3 text-amber-600" />
+                    সতর্কতা ({score.cancelRate}% বাতিল)
+                </span>
+            );
+        } else if (score.riskLevel === "VIP") {
+            scoreBadge = (
+                <span className="inline-flex items-center gap-1 text-[11px] px-2 py-0.5 rounded-full font-bold bg-emerald-50 text-emerald-800 border border-emerald-300" title={`${score.deliveredOrders}টি সফল ডেলিভারি`}>
+                    <Star className="w-3 h-3 text-emerald-600 fill-emerald-600" />
+                    VIP ক্রেতা ({score.deliveredOrders}টি সফল)
+                </span>
+            );
+        } else if (score.riskLevel === "TRUSTED") {
+            scoreBadge = (
+                <span className="inline-flex items-center gap-1 text-[11px] px-2 py-0.5 rounded-full font-medium bg-emerald-50 text-emerald-700 border border-emerald-200" title={`${score.deliveredOrders}টি সফল ডেলিভারি`}>
+                    <ShieldCheck className="w-3 h-3 text-emerald-600" />
+                    বিশ্বস্ত ({score.deliveredOrders} সফল)
+                </span>
+            );
+        } else {
+            scoreBadge = (
+                <span className="inline-flex items-center gap-1 text-[11px] px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 border border-slate-200">
+                    নতুন ক্রেতা
+                </span>
+            );
+        }
+    }
+
+    if (!abnormalBadge && !scoreBadge) return null;
+
+    return (
+        <div className="flex flex-wrap items-center gap-1">
+            {abnormalBadge}
+            {scoreBadge}
+        </div>
+    );
+}
+
+function CourierHistoryBadge({ order, isChecking, onCheck }) {
+    const fraud = order.steadfastFraud;
+
+    if (fraud?.ok) {
+        const taken = fraud.deliveryRatio !== null && fraud.deliveryRatio !== undefined ? Number(fraud.deliveryRatio) : null;
+        const notTaken = fraud.returnRatio !== null && fraud.returnRatio !== undefined
+            ? Number(fraud.returnRatio)
+            : (fraud.cancellationRatio !== null && fraud.cancellationRatio !== undefined
+                ? Number(fraud.cancellationRatio)
+                : (taken !== null ? Math.max(0, 100 - taken) : 0));
+
+        const takenColor = taken === null ? "text-slate-700" : taken >= 80 ? "text-emerald-700" : taken >= 50 ? "text-amber-700" : "text-rose-700";
+        const notTakenColor = notTaken > 40 ? "text-rose-700" : notTaken > 15 ? "text-amber-700" : "text-emerald-700";
+
         return (
-            <span className="inline-flex items-center gap-1 text-[11px] px-2 py-0.5 rounded-full font-bold bg-rose-50 text-rose-700 border border-rose-200">
-                <ShieldAlert className="w-3 h-3 text-rose-600" />
-                সন্দেহজনক অর্ডার
-            </span>
+            <div className="mt-1.5 bg-slate-50 border border-slate-200/90 rounded-lg p-2 space-y-1 max-w-[230px]">
+                <div className="flex items-center justify-between gap-2 text-[10px]">
+                    <div className="flex items-center gap-2 font-bold">
+                        <span className={takenColor}>
+                            নিয়েছে: {taken !== null ? `${taken}%` : "N/A"}
+                        </span>
+                        <span className="text-slate-300">|</span>
+                        <span className={notTakenColor}>
+                            নেয়নি: {notTaken}%
+                        </span>
+                    </div>
+                    <button
+                        type="button"
+                        onClick={() => onCheck(order, true)}
+                        disabled={isChecking}
+                        className="text-slate-400 hover:text-indigo-600 p-0.5 rounded transition"
+                        title="Steadfast কুরিয়ার হিস্ট্রি রিফ্রেশ করুন"
+                    >
+                        <RefreshCw className={`w-3 h-3 ${isChecking ? "animate-spin text-indigo-600" : ""}`} />
+                    </button>
+                </div>
+
+                {taken !== null && (
+                    <div className="w-full bg-slate-200 rounded-full h-1.5 overflow-hidden flex">
+                        <div className="bg-emerald-500 h-full" style={{ width: `${Math.min(100, Math.max(0, taken))}%` }} />
+                        <div className="bg-rose-500 h-full" style={{ width: `${Math.min(100, Math.max(0, notTaken))}%` }} />
+                    </div>
+                )}
+
+                <div className="flex items-center justify-between gap-1 text-[10px] text-slate-500">
+                    <span className="truncate" title={fraud.volumeRange || ""}>
+                        {fraud.volumeRange && fraud.volumeRange !== "N/A" ? fraud.volumeRange : "Steadfast হিস্ট্রি"}
+                    </span>
+                    {fraud.totalReports > 0 && (
+                        <span className="text-rose-600 font-bold shrink-0">
+                            রিপোর্ট: {fraud.totalReports}টি
+                        </span>
+                    )}
+                </div>
+            </div>
         );
     }
 
-    if (!score) return null;
-
-    if (score.isBlacklisted) {
+    if (fraud?.isRateLimited) {
         return (
-            <span className="inline-flex items-center gap-1 text-[11px] px-2 py-0.5 rounded-full font-bold bg-rose-600 text-white animate-pulse">
-                <ShieldAlert className="w-3 h-3" />
-                🚫 ব্লকলিস্টেড
-            </span>
-        );
-    }
-
-    if (score.riskLevel === "HIGH_RISK") {
-        return (
-            <span className="inline-flex items-center gap-1 text-[11px] px-2 py-0.5 rounded-full font-semibold bg-rose-50 text-rose-700 border border-rose-300" title={`বাতিল: ${score.cancelledOrders}টি, ক্যানসেল রেট: ${score.cancelRate}%`}>
-                <AlertTriangle className="w-3 h-3 text-rose-600" />
-                ⚠️ হাই রিস্ক ({score.cancelRate}% বাতিল)
-            </span>
-        );
-    }
-
-    if (score.riskLevel === "MODERATE_RISK") {
-        return (
-            <span className="inline-flex items-center gap-1 text-[11px] px-2 py-0.5 rounded-full font-medium bg-amber-50 text-amber-800 border border-amber-300" title={`সফল: ${score.deliveredOrders}, বাতিল: ${score.cancelledOrders}`}>
-                <AlertTriangle className="w-3 h-3 text-amber-600" />
-                সতর্কতা ({score.cancelRate}% বাতিল)
-            </span>
-        );
-    }
-
-    if (score.riskLevel === "VIP") {
-        return (
-            <span className="inline-flex items-center gap-1 text-[11px] px-2 py-0.5 rounded-full font-bold bg-emerald-50 text-emerald-800 border border-emerald-300" title={`${score.deliveredOrders}টি সফল ডেলিভারি`}>
-                <Star className="w-3 h-3 text-emerald-600 fill-emerald-600" />
-                VIP ক্রেতা ({score.deliveredOrders}টি সফল)
-            </span>
-        );
-    }
-
-    if (score.riskLevel === "TRUSTED") {
-        return (
-            <span className="inline-flex items-center gap-1 text-[11px] px-2 py-0.5 rounded-full font-medium bg-emerald-50 text-emerald-700 border border-emerald-200" title={`${score.deliveredOrders}টি সফল ডেলিভারি`}>
-                <ShieldCheck className="w-3 h-3 text-emerald-600" />
-                বিশ্বস্ত ({score.deliveredOrders} সফল)
-            </span>
+            <div className="mt-1.5 flex items-center gap-1.5 text-[10px] text-amber-700 bg-amber-50 border border-amber-200 rounded-md px-2 py-1 w-fit">
+                <span>⚠️ লিমিট শেষ</span>
+                <button
+                    type="button"
+                    onClick={() => onCheck(order, true)}
+                    disabled={isChecking}
+                    className="font-bold underline hover:text-amber-900"
+                >
+                    পুনরায় চেক
+                </button>
+            </div>
         );
     }
 
     return (
-        <span className="inline-flex items-center gap-1 text-[11px] px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 border border-slate-200">
-            নতুন ক্রেতা
-        </span>
+        <div className="mt-1.5">
+            <button
+                type="button"
+                onClick={() => onCheck(order, false)}
+                disabled={isChecking || !order.phone}
+                className="inline-flex items-center gap-1 text-[10px] font-semibold text-indigo-700 bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 px-2 py-1 rounded-md transition disabled:opacity-50"
+                title="Steadfast কুরিয়ার থেকে কত % নিয়েছে / নেয়নি দেখুন"
+            >
+                {isChecking ? (
+                    <>
+                        <Loader2 className="w-3 h-3 animate-spin" />
+                        চেক হচ্ছে...
+                    </>
+                ) : (
+                    <>
+                        <Truck className="w-3 h-3" />
+                        কুরিয়ার হিস্ট্রি দেখুন
+                    </>
+                )}
+            </button>
+        </div>
     );
 }
 
@@ -242,6 +342,39 @@ function AdminOrdersContent() {
             toast.error("নেটওয়ার্ক ত্রুটি");
         } finally {
             setRowLoading(prev => ({ ...prev, [orderId]: null }));
+        }
+    };
+
+    // Check Steadfast courier history (taken % / not taken %) for an order
+    const handleCheckCourierHistory = async (order, force = false) => {
+        if (!order?.phone) return;
+        setRowLoading(prev => ({ ...prev, [order.id]: 'fraud' }));
+        try {
+            const res = await fetch(
+                `/api/admin/steadfast/fraud-check?phone=${encodeURIComponent(order.phone)}&orderId=${order.id}${force ? "&force=true" : ""}`
+            );
+            const data = await res.json();
+            if (data.ok) {
+                const targetPhone = formatCleanPhone(order.phone);
+                setOrders(prev => prev.map(o => {
+                    if (o.id === order.id || (targetPhone && formatCleanPhone(o.phone) === targetPhone)) {
+                        return { ...o, steadfastFraud: data };
+                    }
+                    return o;
+                }));
+                const taken = data.deliveryRatio !== null && data.deliveryRatio !== undefined ? `${data.deliveryRatio}%` : "N/A";
+                const notTaken = data.returnRatio !== null && data.returnRatio !== undefined ? `${data.returnRatio}%` : "0%";
+                toast.success(`কুরিয়ার হিস্ট্রি: নিয়েছে ${taken} | নেয়নি ${notTaken}`);
+            } else {
+                toast.error(data.message || "Steadfast থেকে কুরিয়ার হিস্ট্রি পাওয়া যায়নি");
+                if (data.isRateLimited) {
+                    setOrders(prev => prev.map(o => o.id === order.id ? { ...o, steadfastFraud: data } : o));
+                }
+            }
+        } catch {
+            toast.error("কুরিয়ার হিস্ট্রি চেক করতে সমস্যা হয়েছে");
+        } finally {
+            setRowLoading(prev => ({ ...prev, [order.id]: null }));
         }
     };
 
@@ -441,19 +574,30 @@ function AdminOrdersContent() {
 
                     <div className="flex items-center gap-2">
                         {selectedOrderIds.length > 0 && (
-                            <button
-                                onClick={handleBulkDelete}
-                                disabled={isBulkDeleting}
-                                className="px-3 py-1.5 bg-rose-600 hover:bg-rose-700 text-white rounded-lg text-xs font-semibold flex items-center gap-1.5 transition disabled:opacity-40 shadow-xs"
-                                title="নির্বাচিত অর্ডারগুলো ডিলিট করুন"
-                            >
-                                {isBulkDeleting ? (
-                                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                                ) : (
-                                    <Trash2 className="w-3.5 h-3.5" />
-                                )}
-                                ডিলিট ({selectedOrderIds.length})
-                            </button>
+                            <>
+                                <Link
+                                    href={`/admin/orders/print?ids=${selectedOrderIds.join(",")}`}
+                                    target="_blank"
+                                    className="px-3 py-1.5 bg-slate-800 hover:bg-slate-900 text-white rounded-lg text-xs font-semibold flex items-center gap-1.5 transition shadow-xs"
+                                    title="নির্বাচিত অর্ডারগুলোর লেবেল বা ইনভয়েস প্রিন্ট করুন"
+                                >
+                                    <Printer className="w-3.5 h-3.5" />
+                                    প্রিন্ট ({selectedOrderIds.length})
+                                </Link>
+                                <button
+                                    onClick={handleBulkDelete}
+                                    disabled={isBulkDeleting}
+                                    className="px-3 py-1.5 bg-rose-600 hover:bg-rose-700 text-white rounded-lg text-xs font-semibold flex items-center gap-1.5 transition disabled:opacity-40 shadow-xs"
+                                    title="নির্বাচিত অর্ডারগুলো ডিলিট করুন"
+                                >
+                                    {isBulkDeleting ? (
+                                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                                    ) : (
+                                        <Trash2 className="w-3.5 h-3.5" />
+                                    )}
+                                    ডিলিট ({selectedOrderIds.length})
+                                </button>
+                            </>
                         )}
                         <button
                             onClick={handleBulkDispatch}
@@ -637,6 +781,11 @@ function AdminOrdersContent() {
                                             </div>
                                             <div>
                                                 <CustomerTrustBadge score={order.customerScore} isAbnormal={order.isAbnormal} />
+                                                <CourierHistoryBadge
+                                                    order={order}
+                                                    isChecking={isLoadingRow === 'fraud'}
+                                                    onCheck={handleCheckCourierHistory}
+                                                />
                                             </div>
                                         </div>
 
@@ -818,6 +967,11 @@ function AdminOrdersContent() {
                                                 </div>
 
                                                 <CustomerTrustBadge score={order.customerScore} isAbnormal={order.isAbnormal} />
+                                                <CourierHistoryBadge
+                                                    order={order}
+                                                    isChecking={isLoadingRow === 'fraud'}
+                                                    onCheck={handleCheckCourierHistory}
+                                                />
                                             </td>
 
                                             {/* Date */}
