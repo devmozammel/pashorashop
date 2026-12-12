@@ -7,13 +7,14 @@ export default function DataTable({ columns, data = [], searchKey = "name", onSe
     const [searchTerm, setSearchTerm] = useState("");
     const itemsPerPage = 10;
 
+    const keySlug = Array.isArray(searchKey) ? searchKey.join("_") : searchKey;
     const storageKey = typeof window !== "undefined"
-        ? `datatable_page_${window.location.pathname}_${searchKey}`
+        ? `datatable_page_${window.location.pathname}_${keySlug}`
         : "";
 
     const [currentPage, setCurrentPage] = useState(() => {
         if (typeof window !== "undefined") {
-            const saved = sessionStorage.getItem(`datatable_page_${window.location.pathname}_${searchKey}`);
+            const saved = sessionStorage.getItem(`datatable_page_${window.location.pathname}_${keySlug}`);
             return saved ? parseInt(saved, 10) : 1;
         }
         return 1;
@@ -38,8 +39,12 @@ export default function DataTable({ columns, data = [], searchKey = "name", onSe
     // Filter Logic
     const filteredData = (data || []).filter(item => {
         if (!searchTerm) return true;
+        const term = searchTerm.toLowerCase();
+        if (Array.isArray(searchKey)) {
+            return searchKey.some(key => item[key] && String(item[key]).toLowerCase().includes(term));
+        }
         const val = item[searchKey];
-        return val && String(val).toLowerCase().includes(searchTerm.toLowerCase());
+        return val && String(val).toLowerCase().includes(term);
     });
 
     // Pagination Logic

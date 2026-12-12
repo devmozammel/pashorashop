@@ -10,6 +10,7 @@ import { authOptions } from "@/lib/auth";
 import { sendOrderConfirmationEmail, sendAdminNewOrderAlert } from "@/lib/email";
 import { decrypt } from "@/lib/security";
 import { rateLimit } from "@/lib/rate-limit";
+import { formatBangladeshiPhone } from "@/lib/steadfast";
 
 const checkoutSchema = z.object({
     items: z.array(z.object({
@@ -73,6 +74,59 @@ export async function POST(req) {
             }, { status: 403 });
         }
         // ---------------------------------
+
+        // --- 🔒 DUPLICATE ORDER PREVENTION (10 MINUTES) ---
+        const fullCustomerName = `${customer.firstName} ${customer.lastName || ""}`.trim();
+        const cleanPhone = formatBangladeshiPhone(customer.phone);
+        const phoneCandidates = Array.from(
+            new Set(
+                [
+                    customer.phone?.trim(),
+                    cleanPhone,
+                    cleanPhone ? `+88${cleanPhone}` : null,
+                    cleanPhone ? `88${cleanPhone}` : null,
+                ].filter(Boolean)
+            )
+        );
+        const tenMinutesAgo = new Date(Date.now() - 10 * 60 * 1000);
+        const recentOrders = await prisma.order.findMany({
+            where: {
+                createdAt: { gte: tenMinutesAgo },
+                status: { not: "CANCELLED" },
+                OR: [
+                    { phone: { in: phoneCandidates } },
+                    ...(cleanPhone && cleanPhone.length === 11
+                        ? [{ phone: { endsWith: cleanPhone.slice(-10) } }]
+                        : []),
+                ],
+            },
+            select: {
+                id: true,
+                orderNumber: true,
+                customerName: true,
+                phone: true,
+            },
+        });
+
+        const duplicateOrder = recentOrders.find((o) => {
+            const sameName =
+                (o.customerName || "").trim().toLowerCase() === fullCustomerName.toLowerCase();
+            const oCleanPhone = formatBangladeshiPhone(o.phone);
+            const samePhone =
+                (cleanPhone && oCleanPhone && cleanPhone === oCleanPhone) ||
+                phoneCandidates.includes((o.phone || "").trim());
+            return sameName && samePhone;
+        });
+
+        if (duplicateOrder) {
+            return NextResponse.json(
+                {
+                    error: `আপনি ইতিমধ্যে ১০ মিনিটের মধ্যে একটি অর্ডার করেছেন (অর্ডার #${duplicateOrder.orderNumber})। অনুগ্রহ করে কিছুক্ষণ পর আবার চেষ্টা করুন।`,
+                },
+                { status: 429 }
+            );
+        }
+        // --------------------------------------------------
 
         // --- 🔒 SERVER-SIDE SHIPPING COST VALIDATION ---
         // Fetch delivery fees from DB settings (never trust client-supplied cost)
@@ -420,9 +474,19 @@ export async function POST(req) {
             sendAdminNewOrderAlert({ order: fullOrder }),
         ]).catch(() => { });
 
-        // Delete the draft abandoned checkout if it exists
-        if (draftId) {
-            prisma.abandonedCheckout.delete({ where: { id: draftId } }).catch(() => {});
+        // Delete the current draft and any older abandoned checkouts for the same phone number
+        const abandonedDeleteConditions = [];
+        if (draftId) abandonedDeleteConditions.push({ id: draftId });
+        if (phoneCandidates.length > 0) abandonedDeleteConditions.push({ phone: { in: phoneCandidates } });
+        if (cleanPhone && cleanPhone.length === 11) {
+            abandonedDeleteConditions.push({ phone: { endsWith: cleanPhone.slice(-10) } });
+        }
+        if (abandonedDeleteConditions.length > 0) {
+            prisma.abandonedCheckout
+                .deleteMany({
+                    where: { OR: abandonedDeleteConditions },
+                })
+                .catch(() => {});
         }
 
         // ── Facebook Conversions API (CAPI) Purchase Event
