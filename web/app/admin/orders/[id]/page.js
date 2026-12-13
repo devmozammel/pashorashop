@@ -13,6 +13,7 @@ import { toast } from "sonner";
 import { useRouter } from "next/navigation";
 import { formatPrice } from "@/lib/utils";
 import { buildTrackingMessage, getTrackingWhatsAppUrl } from "@/lib/tracking-message";
+import { buildReviewRequestMessage, REVIEW_HISTORY_NOTE_PREFIX } from "@/lib/review-message";
 
 const statusOptions = [
     "PENDING", "CONFIRMED", "PACKED", "SHIPPED", "DELIVERED", "CANCELLED"
@@ -29,6 +30,7 @@ export default function OrderDetailsPage({ params }) {
     const [noteLoading, setNoteLoading] = useState(false);
     const [dispatchLoading, setDispatchLoading] = useState(false);
     const [syncLoading, setSyncLoading] = useState(false);
+    const [reviewRequestLoading, setReviewRequestLoading] = useState(false);
     const [blacklistLoading, setBlacklistLoading] = useState(false);
     const [fraudCheckLoading, setFraudCheckLoading] = useState(false);
     const [deleteLoading, setDeleteLoading] = useState(false);
@@ -200,6 +202,34 @@ export default function OrderDetailsPage({ params }) {
             toast.error("Network error during status sync");
         } finally {
             setSyncLoading(false);
+        }
+    };
+
+    const handleSendReviewRequest = async () => {
+        setReviewRequestLoading(true);
+        try {
+            const res = await fetch(`/api/admin/orders/${id}/review-request`, {
+                method: "POST"
+            });
+            const data = await res.json();
+            if (!res.ok || !data.ok) {
+                toast.error(data.message || "রিভিউ মেসেজ পাঠানো যায়নি");
+                return;
+            }
+
+            if (data.sentViaApi) {
+                toast.success(data.message || "WhatsApp-এ অটোমেটিক রিভিউ মেসেজ পাঠানো হয়েছে!");
+            } else {
+                toast.success("WhatsApp-এ রিভিউ মেসেজ ওপেন হচ্ছে...");
+                if (data.whatsappUrl) {
+                    window.open(data.whatsappUrl, "_blank", "noopener,noreferrer");
+                }
+            }
+            fetchOrder();
+        } catch {
+            toast.error("নেটওয়ার্ক ত্রুটি");
+        } finally {
+            setReviewRequestLoading(false);
         }
     };
 
@@ -380,6 +410,64 @@ export default function OrderDetailsPage({ params }) {
                         )}
                     </button>
                 </div>
+
+                {/* Delivered Order 1-Click Review Request Banner */}
+                {order.status === "DELIVERED" && (() => {
+                    const lastReviewRequest = order.history?.find((h) =>
+                        h?.note?.startsWith(REVIEW_HISTORY_NOTE_PREFIX)
+                    );
+                    return (
+                        <div className="mb-6 p-4 rounded-xl bg-gradient-to-r from-amber-50 via-orange-50 to-yellow-50 border-2 border-amber-300 shadow-xs flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+                            <div className="flex items-center gap-3">
+                                <div className="w-10 h-10 rounded-xl bg-amber-500 text-white flex items-center justify-center shrink-0 shadow-sm">
+                                    <Star className="w-5 h-5 fill-white" />
+                                </div>
+                                <div>
+                                    <h4 className="font-extrabold text-sm text-slate-900 flex flex-wrap items-center gap-2">
+                                        <span>ডেলিভারি সম্পন্ন — কাস্টমারের রিভিউ নিন</span>
+                                        {lastReviewRequest && (
+                                            <span className="text-[11px] bg-white text-amber-800 px-2 py-0.5 rounded-full border border-amber-300 font-bold">
+                                                রিভিউ চাওয়া হয়েছে ({new Date(lastReviewRequest.createdAt).toLocaleDateString()})
+                                            </span>
+                                        )}
+                                    </h4>
+                                    <p className="text-xs text-slate-600 mt-0.5">
+                                        ১ ক্লিকে কাস্টমারকে WhatsApp-এ প্রোডাক্টের রিভিউ ও মতামত চেয়ে মেসেজ পাঠান।
+                                    </p>
+                                </div>
+                            </div>
+
+                            <div className="flex items-center gap-2 w-full sm:w-auto">
+                                <button
+                                    type="button"
+                                    onClick={handleSendReviewRequest}
+                                    disabled={reviewRequestLoading || !formatCleanPhone(order.phone)}
+                                    className="flex-1 sm:flex-none inline-flex items-center justify-center gap-2 bg-amber-500 hover:bg-amber-600 text-white text-xs px-4 py-2.5 rounded-lg font-bold shadow-sm transition hover:scale-105 active:scale-95 disabled:opacity-50"
+                                    title="১ ক্লিকে কাস্টমারকে রিভিউ মেসেজ পাঠান"
+                                >
+                                    {reviewRequestLoading ? (
+                                        <Loader2 className="w-4 h-4 animate-spin" />
+                                    ) : (
+                                        <MessageCircle className="w-4 h-4 fill-white" />
+                                    )}
+                                    <span>{lastReviewRequest ? "আবার রিভিউ মেসেজ পাঠান" : "১ ক্লিকে রিভিউ মেসেজ পাঠান"}</span>
+                                </button>
+                                <button
+                                    type="button"
+                                    onClick={() => {
+                                        const msg = buildReviewRequestMessage(order);
+                                        navigator.clipboard.writeText(msg);
+                                        toast.success("রিভিউ মেসেজ কপি হয়েছে!");
+                                    }}
+                                    className="px-3 py-2.5 bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 rounded-lg text-xs font-semibold shadow-2xs transition"
+                                    title="রিভিউ মেসেজ কপি করুন"
+                                >
+                                    <Copy className="w-3.5 h-3.5" />
+                                </button>
+                            </div>
+                        </div>
+                    );
+                })()}
 
                 {/* Shipped / Steadfast Dispatch Alert Banner with 1-Click WhatsApp Tracking Link */}
                 {Boolean(order.trackingNumber || order.status === "SHIPPED") && (

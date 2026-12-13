@@ -12,6 +12,7 @@ import Link from "next/link";
 import { toast } from "sonner";
 import { useSearchParams, useRouter, usePathname } from "next/navigation";
 import { buildTrackingMessage, getTrackingWhatsAppUrl } from "@/lib/tracking-message";
+import { buildReviewRequestMessage } from "@/lib/review-message";
 
 const statusColors = {
     PENDING: "bg-amber-50 text-amber-700 border-amber-200",
@@ -342,6 +343,39 @@ function AdminOrdersContent() {
             toast.error("নেটওয়ার্ক ত্রুটি");
         } finally {
             setRowLoading(prev => ({ ...prev, [orderId]: null }));
+        }
+    };
+
+    // Send 1-click review request message for delivered order
+    const handleSendReviewRequest = async (order) => {
+        if (!order?.id) return;
+        setRowLoading(prev => ({ ...prev, [order.id]: 'reviewing' }));
+        try {
+            const res = await fetch(`/api/admin/orders/${order.id}/review-request`, {
+                method: "POST"
+            });
+            const data = await res.json();
+            if (!res.ok || !data.ok) {
+                toast.error(data.message || "রিভিউ মেসেজ পাঠানো যায়নি");
+                return;
+            }
+
+            if (data.sentViaApi) {
+                toast.success(data.message || "WhatsApp-এ অটোমেটিক রিভিউ মেসেজ পাঠানো হয়েছে!");
+            } else {
+                toast.success("WhatsApp-এ রিভিউ মেসেজ ওপেন হচ্ছে...");
+                if (data.whatsappUrl) {
+                    window.open(data.whatsappUrl, "_blank", "noopener,noreferrer");
+                }
+            }
+
+            setOrders(prev => prev.map(o =>
+                o.id === order.id ? { ...o, reviewRequestedAt: new Date().toISOString() } : o
+            ));
+        } catch {
+            toast.error("নেটওয়ার্ক ত্রুটি");
+        } finally {
+            setRowLoading(prev => ({ ...prev, [order.id]: null }));
         }
     };
 
@@ -845,6 +879,26 @@ function AdminOrdersContent() {
                                             )}
 
                                             <div className="flex items-center gap-1.5 ml-auto">
+                                                {order.status === "DELIVERED" && cleanPhone && (
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => handleSendReviewRequest(order)}
+                                                        disabled={Boolean(isLoadingRow)}
+                                                        className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-bold border transition ${
+                                                            order.reviewRequestedAt
+                                                                ? "bg-amber-50 text-amber-800 border-amber-200 hover:bg-amber-100"
+                                                                : "bg-amber-500 hover:bg-amber-600 text-white border-amber-500 shadow-2xs"
+                                                        } disabled:opacity-50`}
+                                                        title={order.reviewRequestedAt ? "আবার রিভিউ মেসেজ পাঠান" : "কাস্টমারকে রিভিউ মেসেজ পাঠান"}
+                                                    >
+                                                        {isLoadingRow === 'reviewing' ? (
+                                                            <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                                                        ) : (
+                                                            <Star className={`w-3.5 h-3.5 ${order.reviewRequestedAt ? "fill-amber-500 text-amber-500" : "fill-white"}`} />
+                                                        )}
+                                                        <span>{order.reviewRequestedAt ? "রিভিউ চাওয়া হয়েছে" : "রিভিউ মেসেজ"}</span>
+                                                    </button>
+                                                )}
                                                 <Link
                                                     href={`/admin/orders/${order.id}`}
                                                     className="inline-flex items-center gap-1 bg-white border border-slate-200 text-slate-700 px-3 py-1.5 rounded-lg text-xs font-semibold shadow-2xs"
@@ -1080,6 +1134,39 @@ function AdminOrdersContent() {
                                             {/* Actions */}
                                             <td className="px-5 py-3 text-right">
                                                 <div className="flex items-center justify-end gap-1.5">
+                                                    {order.status === "DELIVERED" && cleanPhone && (
+                                                        <>
+                                                            <button
+                                                                type="button"
+                                                                onClick={() => handleSendReviewRequest(order)}
+                                                                disabled={Boolean(isLoadingRow)}
+                                                                className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-bold border transition ${
+                                                                    order.reviewRequestedAt
+                                                                        ? "bg-amber-50 text-amber-800 border-amber-200 hover:bg-amber-100"
+                                                                        : "bg-amber-500 hover:bg-amber-600 text-white border-amber-500 shadow-2xs"
+                                                                } disabled:opacity-50`}
+                                                                title={order.reviewRequestedAt ? "আবার রিভিউ মেসেজ পাঠান" : "১ ক্লিকে কাস্টমারকে রিভিউ মেসেজ পাঠান"}
+                                                            >
+                                                                {isLoadingRow === 'reviewing' ? (
+                                                                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                                                                ) : (
+                                                                    <Star className={`w-3.5 h-3.5 ${order.reviewRequestedAt ? "fill-amber-500 text-amber-500" : "fill-white"}`} />
+                                                                )}
+                                                                <span>{order.reviewRequestedAt ? "রিভিউ চাওয়া হয়েছে" : "রিভিউ মেসেজ"}</span>
+                                                            </button>
+                                                            <button
+                                                                type="button"
+                                                                onClick={() => {
+                                                                    navigator.clipboard.writeText(buildReviewRequestMessage(order));
+                                                                    toast.success("রিভিউ মেসেজ কপি হয়েছে!");
+                                                                }}
+                                                                className="inline-flex items-center p-1.5 rounded-lg border border-slate-200 text-slate-500 hover:text-amber-700 hover:bg-amber-50 hover:border-amber-200 transition text-xs"
+                                                                title="রিভিউ মেসেজ কপি করুন"
+                                                            >
+                                                                <Copy className="w-3.5 h-3.5" />
+                                                            </button>
+                                                        </>
+                                                    )}
                                                     <Link
                                                         href={`/admin/orders/${order.id}`}
                                                         className="inline-flex items-center gap-1 bg-white border border-slate-200 text-slate-700 hover:text-slate-900 px-2.5 py-1.5 rounded-lg hover:bg-slate-50 transition text-xs font-medium shadow-2xs"

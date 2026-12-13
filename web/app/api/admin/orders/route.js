@@ -5,6 +5,7 @@ import { requireAdmin, unauthorizedResponse } from "@/lib/require-admin";
 import { createAuditLog } from "@/lib/audit";
 import { batchGetCustomerScores } from "@/lib/customer-scoring";
 import { formatBangladeshiPhone, getCachedSteadfastFraud } from "@/lib/steadfast";
+import { REVIEW_HISTORY_NOTE_PREFIX } from "@/lib/review-message";
 
 
 export const dynamic = "force-dynamic";
@@ -62,6 +63,25 @@ export async function GET(req) {
                     deliveryArea: true,
                     shippingAddress: true,
                     isAbnormal: true,
+                    items: {
+                        select: {
+                            name: true,
+                            product: {
+                                select: {
+                                    slug: true,
+                                    name: true,
+                                },
+                            },
+                        },
+                    },
+                    history: {
+                        where: {
+                            note: { startsWith: REVIEW_HISTORY_NOTE_PREFIX },
+                        },
+                        orderBy: { createdAt: "desc" },
+                        take: 1,
+                        select: { createdAt: true },
+                    },
                     _count: {
                         select: { items: true }
                     }
@@ -76,11 +96,12 @@ export async function GET(req) {
 
         const enrichedOrders = orders.map(order => {
             const clean = formatBangladeshiPhone(order.phone);
-            const { shippingAddress, ...restOrder } = order;
+            const { shippingAddress, history, ...restOrder } = order;
             const dbFraud = shippingAddress && typeof shippingAddress === "object" ? shippingAddress.steadfastFraud : null;
             const cachedFraud = dbFraud || getCachedSteadfastFraud(order.phone) || null;
             return {
                 ...restOrder,
+                reviewRequestedAt: history?.[0]?.createdAt || null,
                 customerScore: scoresMap[clean] || null,
                 steadfastFraud: cachedFraud
             };
