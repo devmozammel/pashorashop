@@ -32,7 +32,11 @@ export default function NotificationDropdown() {
     useEffect(() => {
         if (status === "authenticated") {
             fetchNotifications();
-            const interval = setInterval(fetchNotifications, 60000); // Poll every minute
+            const interval = setInterval(() => {
+                if (typeof document !== "undefined" && document.visibilityState === "visible") {
+                    fetchNotifications();
+                }
+            }, 300000); // Poll every 5 minutes only when tab is active
             return () => clearInterval(interval);
         }
     }, [user, status]);

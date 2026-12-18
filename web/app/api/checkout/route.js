@@ -540,67 +540,35 @@ export async function POST(req) {
         // ── Facebook Conversions API (CAPI) Purchase Event
         const triggerCAPI = async () => {
             try {
-                const setting = await prisma.siteSetting.findUnique({
-                    where: { key: "store_settings" }
-                });
-                if (!setting) return;
-
-                const storeSettings = JSON.parse(setting.value);
-                const pixelId = storeSettings.facebookPixelId;
-                const token = storeSettings.facebookConversionToken;
-
-                if (!pixelId || !token) return;
-
-                const crypto = await import("crypto");
-                const sha256 = (text) => {
-                    if (!text) return "";
-                    return crypto.createHash("sha256").update(String(text).trim().toLowerCase()).digest("hex");
-                };
-
-                const cleanPhone = customer.phone.replace(/\D/g, "");
-                let formattedPhone = cleanPhone;
-                if (cleanPhone.startsWith("0")) {
-                    formattedPhone = "88" + cleanPhone;
-                } else if (cleanPhone.startsWith("1") && cleanPhone.length === 10) {
-                    formattedPhone = "880" + cleanPhone;
-                }
-
-                const payload = {
-                    data: [
-                        {
-                            event_name: "Purchase",
-                            event_time: Math.floor(Date.now() / 1000),
-                            event_source: "web",
-                            action_source: "website",
-                            event_id: order.orderNumber,
-                            user_data: {
-                                client_ip_address: ip,
-                                client_user_agent: req.headers.get("user-agent") || "",
-                                ph: [sha256(formattedPhone)],
-                                fn: [sha256(customer.firstName)],
-                                ln: [sha256(customer.lastName)]
-                            },
-                            custom_data: {
-                                value: Number(order.total),
-                                currency: "BDT",
-                                content_type: "product",
-                                content_ids: fullOrder?.items?.map(item => item.productId) || []
-                            }
-                        }
-                    ]
-                };
-
-                await fetch(`https://graph.facebook.com/v19.0/${pixelId}/events?access_token=${token}`, {
-                    method: "POST",
-                    headers: { "Content-Type": "application/json" },
-                    body: JSON.stringify(payload)
-                });
+                const { sendEvent, extractRequestTrackingContext } = await import("@/lib/facebook");
+                const ctx = extractRequestTrackingContext(req);
+                await sendEvent(
+                    "Purchase",
+                    {
+                        value: Number(order.total),
+                        currency: "BDT",
+                        content_type: "product",
+                        content_ids: fullOrder?.items?.map(item => item.productId) || []
+                    },
+                    {
+                        email: customer.email || undefined,
+                        phone: customer.phone,
+                        firstName: customer.firstName,
+                        lastName: customer.lastName,
+                        ip: ctx.ip || ip,
+                        userAgent: ctx.userAgent || req.headers.get("user-agent") || "",
+                        fbp: ctx.fbp,
+                        fbc: ctx.fbc,
+                    },
+                    order.orderNumber,
+                    ctx.eventSourceUrl
+                );
             } catch (err) {
                 console.error("Facebook Conversions API error:", err);
             }
         };
 
-        triggerCAPI().catch(() => {});
+        // Both CAPI calls are awaited together below before returning response
 
         // ── TikTok Events API (Server-Side CompletePayment)
         const triggerTikTokEventsAPI = async () => {
@@ -674,7 +642,8 @@ export async function POST(req) {
             }
         };
 
-        triggerTikTokEventsAPI().catch(() => {});
+        // Await both CAPI & TikTok Events API so Vercel serverless doesn't terminate early
+        await Promise.allSettled([triggerCAPI(), triggerTikTokEventsAPI()]);
 
         return NextResponse.json({
             success: true,

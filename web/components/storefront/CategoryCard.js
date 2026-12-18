@@ -86,6 +86,7 @@ export default function CategoryCard({ cat }) {
     return (
         <Link
             href={`/shop?category=${cat.slug}`}
+            prefetch={false}
             className="group bg-white rounded-2xl border border-gray-200/90 hover:border-emerald-600 hover:shadow-sm transition-all p-3 sm:p-4 flex flex-col items-center text-center justify-between min-h-[140px] sm:min-h-[155px]"
         >
             {/* Circular Image Container (Clean & Professional) */}

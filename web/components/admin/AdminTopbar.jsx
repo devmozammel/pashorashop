@@ -23,12 +23,16 @@ export default function AdminTopbar({ toggleSidebar }) {
     const createMenuRef = useRef(null);
     const searchInputRef = useRef(null);
 
-    // Fetch on mount & every 30s
+    // Fetch on mount & every 3m when tab is visible (reduces serverless invocations)
     useEffect(() => {
         fetchNotifications();
         fetchSteadfastBalance();
 
-        const notifInterval = setInterval(fetchNotifications, 30000);
+        const notifInterval = setInterval(() => {
+            if (typeof document !== "undefined" && document.visibilityState === "visible") {
+                fetchNotifications();
+            }
+        }, 180000);
         return () => clearInterval(notifInterval);
     }, []);
 

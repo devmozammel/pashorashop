@@ -46,7 +46,11 @@ export async function GET(req) {
             } catch (_) { }
         }
 
-        return NextResponse.json(settingsMap);
+        return NextResponse.json(settingsMap, {
+            headers: {
+                "Cache-Control": "public, s-maxage=120, stale-while-revalidate=600",
+            },
+        });
     } catch (error) {
         return NextResponse.json({ error: "Failed to fetch settings" }, { status: 500 });
     }

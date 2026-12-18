@@ -93,15 +93,22 @@ export async function GET(req) {
             prisma.product.count({ where })
         ]);
 
-        return NextResponse.json({
-            products,
-            pagination: {
-                total,
-                page,
-                limit,
-                totalPages: Math.ceil(total / limit)
+        return NextResponse.json(
+            {
+                products,
+                pagination: {
+                    total,
+                    page,
+                    limit,
+                    totalPages: Math.ceil(total / limit)
+                }
+            },
+            {
+                headers: {
+                    "Cache-Control": "public, s-maxage=60, stale-while-revalidate=300",
+                },
             }
-        });
+        );
 
     } catch (error) {
         console.error("Product Fetch Error:", error);
